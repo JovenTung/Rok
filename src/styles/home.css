@@ -1,0 +1,291 @@
+/* Home screen layout. Sizes come from design/prototype-source.html.
+   Short screens: rows shrink to 44 px first (flex-shrink 1), then the barbell
+   (flex-shrink .001 hands it whatever is still missing once the grid hits its minimum). */
+
+.home {
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.home-header {
+  flex: none;
+  padding: max(48px, calc(env(safe-area-inset-top) + 4px)) 12px 0 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.icon-btn {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+}
+.icon-btn:disabled svg {
+  opacity: 0.3;
+}
+.theme-icon {
+  transition: transform 0.4s var(--ease);
+}
+[data-theme='dark'] .theme-icon {
+  transform: rotate(180deg);
+}
+
+/* Barbell */
+.barbell {
+  position: relative;
+  flex: 0 0.001 84px;
+  min-height: 40px;
+  margin-top: 4px;
+  container-type: size;
+  display: flex;
+  align-items: center;
+}
+.barbell-bar {
+  position: absolute;
+  left: 0;
+  right: 24px;
+  top: 50%;
+  height: calc(12 * 100cqh / 84);
+  margin-top: calc(-6 * 100cqh / 84);
+  border-radius: 0 6px 6px 0;
+  background-color: var(--steel);
+}
+.barbell-stop {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  width: 12px;
+  height: calc(40 * 100cqh / 84);
+  margin-top: calc(-20 * 100cqh / 84);
+  border-radius: 4px;
+  background-color: var(--steel2);
+}
+.barbell-plates {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 24px;
+  /* At 390 px this leaves 316 px for plates and gaps, as in the prototype. */
+  max-width: calc(100% - 65px);
+}
+.barbell-plate {
+  /* An explicit width (not flex-basis) so the row's own width counts the plates. */
+  flex: 0 1 auto;
+  width: 15px;
+  min-width: 0;
+  height: calc(var(--h) * 100cqh / 84);
+  border-radius: 4px;
+  box-shadow: inset -3px 0 0 rgba(0, 0, 0, 0.16);
+}
+.barbell-collar {
+  flex: none;
+  width: 9px;
+  height: calc(26 * 100cqh / 84);
+  border-radius: 3px;
+  background-color: var(--steel2);
+}
+
+.counts {
+  flex: none;
+  margin: 0 12px 0 20px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* Calendar */
+.weekdays {
+  flex: none;
+  margin: 4px 13px 0;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--mut);
+  text-align: center;
+}
+.days {
+  position: relative;
+  z-index: 2;
+  flex: 0 1 calc(var(--rows) * var(--row-h));
+  min-height: calc(var(--rows) * 44px);
+  margin: 2px 13px 0;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+}
+.day {
+  position: relative;
+  min-width: 0;
+}
+.day:disabled {
+  opacity: 0.5;
+}
+.day-ring {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: max(1px, calc(50% - 28px));
+  bottom: max(1px, calc(50% - 28px));
+  border-radius: 18px;
+  border: 2.5px solid var(--ink);
+  transform: scale(0);
+  opacity: 0;
+  transition: transform 0.4s var(--pop), opacity 0.2s;
+}
+.day-ring[data-on='true'] {
+  transform: scale(1);
+  opacity: 1;
+}
+.day-plate {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 42px;
+  height: 42px;
+  margin: -21px;
+  transform: scale(0);
+  transition: transform 0.5s var(--pop);
+}
+.day-plate[data-on='true'] {
+  transform: scale(1);
+}
+/* 46×46 box centred on the cell. The 46×36 jug sits 5 px down; with a plate it
+   shrinks to 1× (23×18) on the plate's lower right, at whole-pixel offsets. */
+.day-jug {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 46px;
+  height: 46px;
+  margin: -23px;
+}
+.day-jug svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  transform-origin: 0 0;
+  transform: translate(23px, 23px) scale(0);
+  transition: transform 0.5s var(--pop);
+}
+.day-jug[data-state='on'] svg {
+  transform: translate(0, 5px) scale(1);
+}
+.day-jug[data-state='both'] svg {
+  transform: translate(25px, 28px) scale(0.5);
+}
+.day-num {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  margin-top: -10px;
+  line-height: 20px;
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 15px;
+  transition: transform 0.4s var(--ease);
+}
+.day-num[data-jug='true'] {
+  transform: translateY(3px);
+}
+
+.home-spacer {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+/* Tray */
+.tray {
+  position: relative;
+  flex: none;
+  padding: 18px 15px max(22px, env(safe-area-inset-bottom));
+  border-radius: 32px 32px 0 0;
+  background-color: var(--tray);
+}
+.tray-picks {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.tray-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+  font-size: 16px;
+}
+.tray-slot {
+  position: absolute;
+  inset: 3px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 2px dashed var(--slot);
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.tray-slot-jug {
+  inset: 7px 1px;
+  border-radius: 50% 50% 46% 46% / 62% 62% 38% 38%;
+}
+.tray-slot[data-on='true'] {
+  opacity: 1;
+}
+.tray-plate {
+  position: absolute;
+  inset: 0;
+  transition: transform 0.45s cubic-bezier(0.34, 1.3, 0.64, 1), opacity 0.25s;
+}
+.tray-plate[data-on='true'] {
+  transform: translateY(-90px) rotate(-90deg) scale(0);
+  opacity: 0;
+}
+.tray-jug {
+  position: absolute;
+  left: 0;
+  top: 6px;
+  width: 66px;
+  height: 52px;
+  transition: transform 0.45s cubic-bezier(0.34, 1.3, 0.64, 1), opacity 0.25s;
+}
+.tray-jug svg {
+  display: block;
+}
+.tray-jug[data-on='true'] {
+  transform: translateY(-70px) scale(0);
+  opacity: 0;
+}
+.tray-cta {
+  margin-top: 14px;
+  width: 100%;
+  height: 54px;
+  border-radius: 27px;
+  font-size: 17px;
+}
+
+/* Short screens (e.g. 375×667): tighter header and tray so 6 rows keep 44 px. */
+@media (max-height: 700px) {
+  .home-header {
+    padding-top: max(24px, env(safe-area-inset-top));
+  }
+  .tray {
+    padding-top: 12px;
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .tray-picks {
+    margin-top: 10px;
+  }
+  .tray-cta {
+    margin-top: 10px;
+    height: 48px;
+    border-radius: 24px;
+  }
+}

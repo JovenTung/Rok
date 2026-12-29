@@ -1,0 +1,60 @@
+import { memo, useRef } from 'react'
+import type { DateKey, DayLog, GymType } from '../storage/types'
+import { JugSmall } from '../tray/Jug'
+import { DayPlate, TYPE_NAME } from '../tray/Plate'
+import { longDayName } from './monthMath'
+
+interface Props {
+  dayKey: DateKey
+  day: number
+  col?: number
+  log: DayLog | undefined
+  selected: boolean
+  isToday: boolean
+  disabled: boolean
+  onSelect: (key: DateKey) => void
+}
+
+export const DayCell = memo(function DayCell({ dayKey, day, col, log, selected, isToday, disabled, onSelect }: Props) {
+  const gym = log?.gym ?? null
+  const boulder = log?.boulder ?? false
+
+  // Keep the last plate and jug mounted after they are cleared so they can shrink away.
+  const lastGym = useRef<GymType | null>(gym)
+  if (gym) lastGym.current = gym
+  const hadJug = useRef(boulder)
+  if (boulder) hadJug.current = true
+  const plateType = gym ?? lastGym.current
+
+  const fg = gym ? `var(--${gym}-fg)` : boulder ? '#ffffff' : isToday ? 'var(--ink)' : 'var(--mut)'
+  const label = `${longDayName(dayKey)}, ${gym ? TYPE_NAME[gym] : 'no gym'}${boulder ? ', bouldering' : ''}`
+  const jugState = boulder ? (gym ? 'both' : 'on') : 'off'
+
+  return (
+    <button
+      type="button"
+      className="press day"
+      style={col ? { gridColumnStart: col } : undefined}
+      disabled={disabled}
+      aria-pressed={selected}
+      aria-label={label}
+      data-day={dayKey}
+      onClick={() => onSelect(dayKey)}
+    >
+      <span className="day-ring" data-on={selected} />
+      {plateType && (
+        <span className="day-plate" data-on={!!gym}>
+          <DayPlate type={plateType} />
+        </span>
+      )}
+      {hadJug.current && (
+        <span className="day-jug" data-state={jugState}>
+          <JugSmall />
+        </span>
+      )}
+      <span className="day-num" data-jug={jugState === 'on'} style={{ color: fg }}>
+        {day}
+      </span>
+    </button>
+  )
+})

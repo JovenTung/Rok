@@ -1,0 +1,58 @@
+/* Colour tokens. PRD §4 plus values only found in design/prototype-source.html. */
+:root {
+  --bg: #e6ecf3;
+  --ink: #131a26;
+  --mut: #4a576c;
+  --tray: #ffffff;
+  --line: #d3dbe5;
+  --slot: #7d8ca3;
+  --steel: #b4bfcc;
+  --steel2: #8491a4;
+  --field: #edf1f6;
+  --focus: #4b96f3;
+
+  --gym: #f5b800;
+  --gym-c: #ffd35c;
+  --gym-fg: #131a26;
+  --upper: #1d6fd6;
+  --upper-c: #1657ab;
+  --upper-fg: #ffffff;
+  --lower: #d8372a;
+  --lower-c: #b02a1f;
+  --lower-fg: #ffffff;
+  --jug: #3dbd85;
+
+  --chart-upper: #1d6fd6;
+  --chart-lower: #d8372a;
+}
+
+:root[data-theme='dark'] {
+  --bg: #151b27;
+  --ink: #f1f5fb;
+  --mut: #a9b5c8;
+  --tray: #212b3c;
+  --line: #35425a;
+  --slot: #7486a5;
+  --steel: #46536a;
+  --steel2: #77859d;
+  --field: #2d394e;
+
+  --chart-upper: #4b96f3;
+  --chart-lower: #f4604f;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-ink: var(--ink);
+  --color-mut: var(--mut);
+  --color-tray: var(--tray);
+  --color-line: var(--line);
+  --color-slot: var(--slot);
+  --color-steel: var(--steel);
+  --color-steel2: var(--steel2);
+  --color-field: var(--field);
+
+  --font-display: 'Bungee', 'Space Grotesk', sans-serif;
+  --font-head: 'Space Grotesk', 'Helvetica Neue', sans-serif;
+  --font-body: 'Source Sans 3', 'Helvetica Neue', sans-serif;
+}
