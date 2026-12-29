@@ -1,31 +1,52 @@
-import { useCallback, useMemo, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { Barbell } from '../barbell/Barbell'
 import { barbellPlates, countsLine, monthCounts } from '../calendar/counts'
 import { MonthGrid } from '../calendar/MonthGrid'
 import { MonthHeader } from '../calendar/MonthHeader'
-import { addMonths, dayKey, monthOf, sameMonth, todayKey, type YearMonth } from '../calendar/monthMath'
+import { monthOf, todayKey } from '../calendar/monthMath'
 import { repository } from '../storage/repository'
-import type { DateKey } from '../storage/types'
+import type { DateKey, GymType } from '../storage/types'
+import { launch, type Rect } from '../tray/flight'
 import { LogTray, trayHeading } from '../tray/LogTray'
+import { canGoNext, goMonth, rollToday, type Nav } from './nav'
 import { applyTheme, nextThemeSetting, resolveTheme, systemIsDark } from './theme'
 
-const index = (ym: YearMonth) => ym.y * 12 + ym.m
+function startNav(): Nav {
+  const today = todayKey()
+  return { today, selected: today, view: monthOf(today) }
+}
 
 export function Home() {
   const repo = repository()
   const store = useSyncExternalStore(repo.subscribe, repo.getDays)
-  const [today] = useState(() => todayKey())
-  const [view, setView] = useState<YearMonth>(() => monthOf(today))
-  const [selected, setSelected] = useState<DateKey>(today)
+  const [nav, setNav] = useState(startNav)
+  const { today, selected, view } = nav
 
-  const thisMonth = monthOf(today)
-  const canNext = index(view) < index(thisMonth)
+  // "Today" moves on when the app comes back to the front after midnight.
+  useEffect(() => {
+    const check = () => {
+      if (document.visibilityState === 'visible') setNav((n) => rollToday(n, todayKey()))
+    }
+    document.addEventListener('visibilitychange', check)
+    addEventListener('pageshow', check)
+    return () => {
+      document.removeEventListener('visibilitychange', check)
+      removeEventListener('pageshow', check)
+    }
+  }, [])
 
-  const go = (delta: number) => {
-    const next = addMonths(view, delta)
-    if (index(next) > index(thisMonth)) return
-    setView(next)
-    setSelected(sameMonth(next, thisMonth) ? today : dayKey(next, 1))
+  const go = useCallback((delta: number) => setNav((n) => goMonth(n, delta)), [])
+  const onSelect = useCallback((k: DateKey) => setNav((n) => (n.selected === k ? n : { ...n, selected: k })), [])
+
+  // The store changes during the tap, so the calendar redraws before the next paint;
+  // the plate or jug is handed to the day first so it can fly there.
+  const onTapGym = (type: GymType, from: Rect) => {
+    if (repo.getDays().days[selected]?.gym !== type) launch(selected, 'plate', from)
+    repo.tapGym(selected, type)
+  }
+  const onToggleBoulder = (from: Rect) => {
+    if (!repo.getDays().days[selected]?.boulder) launch(selected, 'jug', from)
+    repo.toggleBoulder(selected)
   }
 
   const flipTheme = () => {
@@ -35,14 +56,13 @@ export function Home() {
     applyTheme(resolveTheme(next, dark), true)
   }
 
-  const onSelect = useCallback((k: DateKey) => setSelected(k), [])
   const plates = useMemo(() => barbellPlates(store.days, view), [store.days, view])
   const counts = useMemo(() => monthCounts(store.days, view), [store.days, view])
 
   return (
     <div className="home">
-      <MonthHeader view={view} canNext={canNext} onPrev={() => go(-1)} onNext={() => go(1)} onFlipTheme={flipTheme} />
-      <Barbell plates={plates} />
+      <MonthHeader view={view} canNext={canGoNext(nav)} onPrev={() => go(-1)} onNext={() => go(1)} onFlipTheme={flipTheme} />
+      <Barbell plates={plates} month={`${view.y}-${view.m}`} />
       <div className="counts">
         <p className="text-[17px] font-medium">{countsLine(counts)}</p>
         <button type="button" className="press flex h-11 items-center gap-2 px-2 text-[17px] font-semibold">
@@ -52,9 +72,14 @@ export function Home() {
           Progress
         </button>
       </div>
-      <MonthGrid view={view} days={store.days} selected={selected} today={today} onSelect={onSelect} />
+      <MonthGrid view={view} days={store.days} selected={selected} today={today} onSelect={onSelect} onSwipe={go} />
       <div className="home-spacer" />
-      <LogTray dayKey={selected} heading={trayHeading(selected, today)} log={store.days[selected]} />
+      <LogTray
+        heading={trayHeading(selected, today)}
+        log={store.days[selected]}
+        onTapGym={onTapGym}
+        onToggleBoulder={onToggleBoulder}
+      />
     </div>
   )
 }

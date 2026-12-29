@@ -7,6 +7,8 @@
   height: 100dvh;
   display: flex;
   flex-direction: column;
+  /* Plates sliding in from the right and the month slide never make the page scroll sideways. */
+  overflow-x: clip;
 }
 
 .home-header {
@@ -117,6 +119,8 @@
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+  /* Sideways drags are month swipes; the page itself never scrolls. */
+  touch-action: pan-y;
 }
 .day {
   position: relative;
@@ -141,6 +145,9 @@
   transform: scale(1);
   opacity: 1;
 }
+/* The plate and jug get their pose as an inline transform (src/tray/flight.ts) and
+   every change is played with the Web Animations API. pointer-events: none lets a
+   tap go through a plate that is still flying over the tray. */
 .day-plate {
   position: absolute;
   left: 50%;
@@ -148,14 +155,10 @@
   width: 42px;
   height: 42px;
   margin: -21px;
-  transform: scale(0);
-  transition: transform 0.5s var(--pop);
+  pointer-events: none;
 }
-.day-plate[data-on='true'] {
-  transform: scale(1);
-}
-/* 46×46 box centred on the cell. The 46×36 jug sits 5 px down; with a plate it
-   shrinks to 1× (23×18) on the plate's lower right, at whole-pixel offsets. */
+/* 46×46 box centred on the cell, holding the 46×36 jug 5 px down. Alone it is
+   full size; with a plate it is half size (1×) on the plate's lower right. */
 .day-jug {
   position: absolute;
   left: 50%;
@@ -163,21 +166,12 @@
   width: 46px;
   height: 46px;
   margin: -23px;
+  pointer-events: none;
 }
 .day-jug svg {
   position: absolute;
   left: 0;
-  top: 0;
-  overflow: visible;
-  transform-origin: 0 0;
-  transform: translate(23px, 23px) scale(0);
-  transition: transform 0.5s var(--pop);
-}
-.day-jug[data-state='on'] svg {
-  transform: translate(0, 5px) scale(1);
-}
-.day-jug[data-state='both'] svg {
-  transform: translate(25px, 28px) scale(0.5);
+  top: 5px;
 }
 .day-num {
   position: absolute;
@@ -254,12 +248,12 @@
   top: 6px;
   width: 66px;
   height: 52px;
-  transition: transform 0.45s cubic-bezier(0.34, 1.3, 0.64, 1), opacity 0.25s;
 }
 .tray-jug svg {
   display: block;
+  transition: transform 0.45s cubic-bezier(0.34, 1.3, 0.64, 1), opacity 0.25s;
 }
-.tray-jug[data-on='true'] {
+.tray-jug[data-on='true'] svg {
   transform: translateY(-70px) scale(0);
   opacity: 0;
 }

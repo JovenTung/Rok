@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { MemoryStorage } from '../test/memoryStorage'
 import { STORE_KEY } from './days'
-import { createRepository } from './repository'
+import { createRepository, flushWhenHidden } from './repository'
 
 const K = '2026-12-29'
 
@@ -77,5 +77,38 @@ describe('repository', () => {
     off()
     repo.tapGym(K, 'gym')
     expect(fn).not.toHaveBeenCalled()
+  })
+})
+
+describe('flushWhenHidden', () => {
+  function page(state: 'visible' | 'hidden') {
+    const doc = Object.assign(new EventTarget(), { visibilityState: state })
+    const win = new EventTarget()
+    return { doc, win }
+  }
+
+  it('saves a tap at once when the app goes to the background', () => {
+    const { repo, storage } = setup()
+    const { doc, win } = page('hidden')
+    flushWhenHidden(repo, doc, win)
+    repo.tapGym(K, 'upper')
+    doc.dispatchEvent(new Event('visibilitychange'))
+    expect(JSON.parse(storage.getItem(STORE_KEY)!).days[K].gym).toBe('upper')
+  })
+  it('saves on pagehide', () => {
+    const { repo, storage } = setup()
+    const { doc, win } = page('visible')
+    flushWhenHidden(repo, doc, win)
+    repo.toggleBoulder(K)
+    win.dispatchEvent(new Event('pagehide'))
+    expect(JSON.parse(storage.getItem(STORE_KEY)!).days[K].boulder).toBe(true)
+  })
+  it('waits for the frame when the app comes back to the front', () => {
+    const { repo, storage } = setup()
+    const { doc, win } = page('visible')
+    flushWhenHidden(repo, doc, win)
+    repo.tapGym(K, 'gym')
+    doc.dispatchEvent(new Event('visibilitychange'))
+    expect(storage.writes).toBe(0)
   })
 })

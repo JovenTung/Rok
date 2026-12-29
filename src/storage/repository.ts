@@ -59,15 +59,22 @@ export function createRepository(storage: Storage, schedule: Schedule = afterPai
   }
 }
 
+type Target = Pick<EventTarget, 'addEventListener'>
+
+/** Saves straight away when the app is sent to the background or closed, so a quick tap is never lost. */
+export function flushWhenHidden(repo: Repository, doc: Target & { visibilityState: DocumentVisibilityState }, win: Target): void {
+  doc.addEventListener('visibilitychange', () => {
+    if (doc.visibilityState === 'hidden') repo.flush()
+  })
+  win.addEventListener('pagehide', () => repo.flush())
+}
+
 let shared: Repository | undefined
 
 /** The app's repository, backed by localStorage and flushed when the app is hidden. */
 export function repository(): Repository {
   if (shared) return shared
-  const repo = (shared = createRepository(localStorage))
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') repo.flush()
-  })
-  addEventListener('pagehide', () => repo.flush())
-  return repo
+  shared = createRepository(localStorage)
+  flushWhenHidden(shared, document, window)
+  return shared
 }
