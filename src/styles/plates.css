@@ -1,0 +1,292 @@
+/* Plate drawings, the "Your plates" sheet, its Undo bar and the first-open split chooser.
+   Sizes from design/prototype-source.html lines 197–226. Colours come from data-colour
+   (tokens.css). Only transform and opacity move. */
+
+.disc {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background-color: var(--rim);
+  box-shadow: var(--edge);
+}
+.disc-tray {
+  box-shadow: var(--edge), 0 3px 0 rgba(12, 20, 36, 0.18);
+}
+.disc-day {
+  box-shadow: var(--edge), 0 3px 0 rgba(12, 20, 36, 0.2);
+}
+.disc-hub,
+.disc-hole {
+  position: absolute;
+  border-radius: 50%;
+  background-color: var(--hub);
+}
+.disc-hole {
+  background-color: var(--tray);
+}
+
+/* Sheet */
+.veil {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background-color: rgba(8, 12, 20, 0.5);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.4s;
+}
+.veil[data-open='true'] {
+  opacity: 1;
+  pointer-events: auto;
+}
+.sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 21;
+  max-height: min(780px, calc(100dvh - 24px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 20px 20px max(26px, env(safe-area-inset-bottom));
+  border-radius: 32px 32px 0 0;
+  background-color: var(--tray);
+  transform: translateY(102%);
+  visibility: hidden;
+  /* Taps go straight through while it slides away. */
+  pointer-events: none;
+  transition: transform 0.55s var(--ease), visibility 0.55s;
+}
+.sheet[data-open='true'] {
+  transform: translateY(0);
+  visibility: visible;
+  pointer-events: auto;
+  /* Visible at once on the way in, so it can take focus; hidden only after sliding out. */
+  transition: transform 0.55s var(--ease), visibility 0s;
+}
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.sheet-done {
+  height: 44px;
+  /* The tap area reaches into the sheet padding; the word lines up with the edge. */
+  padding: 0 12px;
+  margin-right: -12px;
+  font-weight: 600;
+  font-size: 17px;
+}
+.sheet-row {
+  height: 62px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.sheet-plate {
+  position: relative;
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+}
+.sheet-name {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 23px;
+  background-color: var(--field);
+  font: inherit;
+  font-weight: 600;
+  font-size: 17px;
+  color: inherit;
+}
+.sheet-name:focus {
+  outline: none;
+}
+.sheet-name:focus-visible {
+  outline: 3px solid var(--focus);
+}
+.sheet-remove {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin-right: -10px;
+  display: grid;
+  place-items: center;
+  color: var(--mut);
+}
+.sheet-remove:disabled {
+  opacity: 0.3;
+}
+.sheet-swatches {
+  height: 56px;
+  padding-left: 58px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.swatch {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+}
+.swatch-disc {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background-color: var(--rim);
+  box-shadow: var(--edge);
+  outline-offset: 2px;
+}
+.swatch[aria-pressed='true'] .swatch-disc {
+  outline: 2.5px solid var(--ink);
+}
+.sheet-add {
+  height: 62px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 600;
+  font-size: 17px;
+}
+.sheet-add-ring {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 2px dashed var(--slot);
+  display: grid;
+  place-items: center;
+}
+.sheet-sub {
+  margin-top: 14px;
+  font-weight: 600;
+  font-size: 16px;
+  color: var(--mut);
+}
+.sheet-splits {
+  margin-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chip {
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 22px;
+  background-color: var(--field);
+  font-weight: 600;
+  font-size: 16px;
+}
+.chip[aria-pressed='true'] {
+  background-color: var(--ink);
+  color: var(--tray);
+}
+
+/* Undo: an ink pill over the split chips for 5 seconds. */
+.undo {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  bottom: max(26px, env(safe-area-inset-bottom));
+  height: 54px;
+  padding: 0 8px 0 22px;
+  border-radius: 27px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background-color: var(--ink);
+  color: var(--tray);
+  font-size: 17px;
+  opacity: 0;
+  transform: translateY(16px);
+  pointer-events: none;
+  transition: transform 0.4s var(--ease), opacity 0.25s;
+}
+.undo[data-on='true'] {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+.undo-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.undo button {
+  flex: none;
+  height: 44px;
+  padding: 0 14px;
+  font-weight: 700;
+}
+
+/* First open: how do you split your training? */
+.chooser {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  overflow-y: auto;
+  padding: max(84px, calc(env(safe-area-inset-top) + 40px)) 20px max(30px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg);
+  transition: transform 0.6s var(--ease), visibility 0.6s;
+}
+.chooser[data-open='false'] {
+  transform: translateY(-102%);
+  visibility: hidden;
+  pointer-events: none;
+}
+.chooser-list {
+  margin-top: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.chooser-card {
+  flex: none;
+  height: 88px;
+  padding: 0 18px 0 20px;
+  border-radius: 26px;
+  background-color: var(--tray);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  font-weight: 600;
+  font-size: 18px;
+}
+.chooser-plates {
+  display: flex;
+  gap: 6px;
+}
+.chooser-plates > span {
+  position: relative;
+  width: 38px;
+  height: 38px;
+}
+.chooser-own {
+  flex: none;
+  margin-top: auto;
+  height: 54px;
+  font-weight: 600;
+  font-size: 17px;
+}
+@media (max-height: 700px) {
+  .chooser {
+    padding-top: max(40px, calc(env(safe-area-inset-top) + 16px));
+  }
+  .chooser-list {
+    margin-top: 20px;
+  }
+  .chooser-card {
+    height: 72px;
+  }
+}

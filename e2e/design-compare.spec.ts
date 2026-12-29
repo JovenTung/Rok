@@ -19,3 +19,44 @@ test('home, dark, today logged', async ({ page }) => {
   await open(page, { sample: 'logged' })
   await compare(page, 'home-dark.png')
 })
+
+/** Opens the plates sheet and waits for it to finish sliding up. */
+async function openSheet(page: Page) {
+  await page.getByRole('button', { name: 'Edit plates' }).click()
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'))
+  await page.waitForTimeout(700)
+}
+
+test('choose a split, first open', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' })
+  await open(page, { sample: 'fresh' })
+  await compare(page, 'choose-split.png')
+})
+
+test('edit plates, light', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' })
+  await open(page, { sample: 'home' })
+  await openSheet(page)
+  await compare(page, 'edit-plates.png')
+})
+
+test('edit plates, dark, Pull colours open', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await open(page, { sample: 'ppl' })
+  await openSheet(page)
+  await page.getByRole('button', { name: 'Change colour of Pull' }).click()
+  await page.waitForTimeout(300)
+  await compare(page, 'edit-plates-dark.png')
+})
+
+test('home, push pull legs', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' })
+  await open(page, { sample: 'ppl' })
+  await compare(page, 'home-push-pull-legs.png')
+})
+
+test('home, five plates', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' })
+  await open(page, { sample: 'five' })
+  await compare(page, 'home-five-plates.png')
+})

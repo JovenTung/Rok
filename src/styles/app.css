@@ -3,6 +3,7 @@
 @import './tokens.css';
 @import './motion.css';
 @import './home.css';
+@import './plates.css';
 
 @layer base {
   html,

@@ -1,5 +1,6 @@
 import * as days from './days'
-import type { DateKey, DayStore, GymType, ThemeSetting } from './types'
+import * as plates from './plates'
+import type { DateKey, DayStore, PlateColour, SessionType, ThemeSetting } from './types'
 
 // The one storage facade. The UI reads snapshots and calls these methods; it never
 // touches localStorage (or later IndexedDB) itself, so sync can be added here alone.
@@ -11,11 +12,23 @@ import type { DateKey, DayStore, GymType, ThemeSetting } from './types'
 export interface Repository {
   getDays(): DayStore
   subscribe(fn: () => void): () => void
-  tapGym(key: DateKey, type: GymType): void
+  tapGym(key: DateKey, type: string): void
   toggleBoulder(key: DateKey): void
   setThemeSetting(theme: ThemeSetting): void
+  renamePlate(id: string, text: string): void
+  settleName(id: string, before: string): void
+  recolourPlate(id: string, colour: PlateColour): void
+  /** Adds a plate and returns its new id. */
+  addPlate(): string
+  removePlate(id: string): void
+  chooseSplit(index: number): void
+  restorePlates(types: SessionType[]): void
+  markSplitChosen(): void
   flush(): void
 }
+
+/** A short random id. Not crypto.randomUUID: that is missing on plain http, like the phone dev URL. */
+const newId = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7)
 
 type Schedule = (fn: () => void) => void
 
@@ -37,6 +50,7 @@ export function createRepository(storage: Storage, schedule: Schedule = afterPai
   }
 
   function update(next: DayStore) {
+    if (next === store) return
     store = next
     dirty = true
     listeners.forEach((fn) => fn())
@@ -55,6 +69,18 @@ export function createRepository(storage: Storage, schedule: Schedule = afterPai
     tapGym: (key, type) => update(days.tapGym(current(), key, type, Date.now())),
     toggleBoulder: (key) => update(days.toggleBoulder(current(), key, Date.now())),
     setThemeSetting: (theme) => update(days.setThemeSetting(current(), theme)),
+    renamePlate: (id, text) => update(plates.renamePlate(current(), id, text)),
+    settleName: (id, before) => update(plates.settleName(current(), id, before)),
+    recolourPlate: (id, colour) => update(plates.recolourPlate(current(), id, colour)),
+    addPlate() {
+      const id = newId()
+      update(plates.addPlate(current(), id))
+      return id
+    },
+    removePlate: (id) => update(plates.removePlate(current(), id)),
+    chooseSplit: (index) => update(plates.chooseSplit(current(), index)),
+    restorePlates: (types) => update(plates.restorePlates(current(), types)),
+    markSplitChosen: () => update(plates.markSplitChosen(current())),
     flush,
   }
 }

@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { open } from './helpers'
 
 const day = (page: Page, key: string) => page.locator(`[data-day="${key}"]`)
-const pick = (page: Page, t: 'gym' | 'upper' | 'lower' | 'jug') => page.locator(`[data-pick="${t}"]`)
+const pick = (page: Page, t: string) => page.locator(`[data-pick="${t}"]`)
 const plates = (page: Page) => page.locator('.barbell-plate')
 const counts = (page: Page) => page.locator('.counts p')
 const month = (page: Page) => page.locator('h1')

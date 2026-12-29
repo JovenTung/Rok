@@ -1,9 +1,22 @@
 import type { Page } from '@playwright/test'
 
-/** Fix the clock (timers keep running) and open Rok, optionally with the dev sample data. */
-export async function open(page: Page, opts: { at?: string; sample?: 'home' | 'logged' } = {}) {
+/** Dev sample data, see src/dev/sample.ts. */
+export type Sample = 'home' | 'logged' | 'ppl' | 'five' | 'fresh'
+
+/**
+ * Fix the clock (timers keep running) and open Rok, optionally with the dev sample data,
+ * or with `seed` written to localStorage before the app's first load (not on reloads).
+ */
+export async function open(page: Page, opts: { at?: string; sample?: Sample; seed?: Record<string, string> } = {}) {
   await page.clock.setFixedTime(new Date(opts.at ?? '2026-12-29T10:00:00+11:00'))
-  const q = opts.sample === 'logged' ? '?sample=logged' : opts.sample ? '?sample' : ''
+  if (opts.seed) {
+    await page.addInitScript((seed) => {
+      if (sessionStorage.getItem('rok.e2e.seeded')) return
+      for (const k in seed) localStorage.setItem(k, seed[k])
+      sessionStorage.setItem('rok.e2e.seeded', '1')
+    }, opts.seed)
+  }
+  const q = opts.sample === 'home' ? '?sample' : opts.sample ? `?sample=${opts.sample}` : ''
   await page.goto('/' + q)
   await page.locator('.days').waitFor()
   await page.evaluate(() => document.fonts.ready)

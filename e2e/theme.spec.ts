@@ -25,7 +25,8 @@ test('dark phone: theme is set before the page renders, fonts are self-hosted', 
 
 test('theme follows the phone until overridden, and the override is remembered', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' })
-  await open(page)
+  // With days logged, so the first-open split chooser stays away.
+  await open(page, { sample: 'home' })
   const theme = () => page.evaluate(() => document.documentElement.dataset.theme)
   expect(await theme()).toBe('light')
 

@@ -1,10 +1,12 @@
 import { useLayoutEffect, useRef, type CSSProperties } from 'react'
 import { EASE, play, reducedMotion } from '../app/animate'
-import type { BarbellPlate } from '../calendar/counts'
-import type { GymType } from '../storage/types'
+import { PLATE_HEIGHT, type PlateTint } from '../storage/plates'
+import type { DateKey } from '../storage/types'
 
-// Plate heights out of the barbell's full 84 px (prototype line 200).
-const HEIGHT: Record<GymType, number> = { gym: 54, upper: 66, lower: 80 }
+export interface LoadedPlate {
+  key: DateKey
+  colour: PlateTint
+}
 
 const SLIDE_IN: Keyframe[] = [
   { transform: 'translateX(230px)', opacity: 0 },
@@ -19,10 +21,11 @@ interface Spot {
 /**
  * Plates and collar move with FLIP: after each change, every part that moved is
  * played from where it was to where it is now, using transform only. A new plate
- * slides in from the right; a type change grows or shrinks the plate with scaleY.
+ * slides in from the right; a type or colour change grows or shrinks the plate with
+ * scaleY, because height goes with colour the way real plates go with weight.
  * Changing month loads the new month's plates one after another.
  */
-export function Barbell({ plates, month }: { plates: BarbellPlate[]; month: string }) {
+export function Barbell({ plates, month }: { plates: LoadedPlate[]; month: string }) {
   const row = useRef<HTMLDivElement>(null)
   const last = useRef<{ month: string; spots: Map<string, Spot> } | null>(null)
 
@@ -68,8 +71,9 @@ export function Barbell({ plates, month }: { plates: BarbellPlate[]; month: stri
           <div
             key={p.key}
             data-k={p.key}
+            data-colour={p.colour}
             className="barbell-plate"
-            style={{ '--h': HEIGHT[p.type], backgroundColor: `var(--${p.type})` } as CSSProperties}
+            style={{ '--h': PLATE_HEIGHT[p.colour] } as CSSProperties}
           />
         ))}
         <div data-k="collar" className="barbell-collar" />

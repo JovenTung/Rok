@@ -1,11 +1,15 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { flushSync } from 'react-dom'
 import { Barbell } from '../barbell/Barbell'
 import { barbellPlates, countsLine, monthCounts } from '../calendar/counts'
 import { MonthGrid } from '../calendar/MonthGrid'
 import { MonthHeader } from '../calendar/MonthHeader'
 import { monthOf, todayKey } from '../calendar/monthMath'
+import { PlatesSheet } from '../plates/PlatesSheet'
+import { SplitChooser } from '../plates/SplitChooser'
+import { activePlates, plateLookup } from '../storage/plates'
 import { repository } from '../storage/repository'
-import type { DateKey, GymType } from '../storage/types'
+import type { DateKey } from '../storage/types'
 import { launch, type Rect } from '../tray/flight'
 import { LogTray, trayHeading } from '../tray/LogTray'
 import { canGoNext, goMonth, rollToday, type Nav } from './nav'
@@ -21,6 +25,21 @@ export function Home() {
   const store = useSyncExternalStore(repo.subscribe, repo.getDays)
   const [nav, setNav] = useState(startNav)
   const { today, selected, view } = nav
+
+  // Plates: one lookup per plate list, so day cells keep their memoised plate objects.
+  const lookup = useMemo(() => plateLookup(store.types), [store.types])
+  const trayPlates = useMemo(() => activePlates(store), [store.types]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // First open with nothing logged: choose a split. Shown only if that was true at start.
+  const [askedSplit] = useState(() => !store.settings.splitChosen && Object.keys(store.days).length === 0)
+  const choosing = askedSplit && !store.settings.splitChosen
+  const [editing, setEditing] = useState(false)
+  const pencil = useRef<HTMLButtonElement>(null)
+  const closeSheet = useCallback(() => {
+    // The screen behind stops being inert first, or the pencil can't take focus.
+    flushSync(() => setEditing(false))
+    pencil.current?.focus({ preventScroll: true })
+  }, [])
 
   // "Today" moves on when the app comes back to the front after midnight.
   useEffect(() => {
@@ -40,9 +59,9 @@ export function Home() {
 
   // The store changes during the tap, so the calendar redraws before the next paint;
   // the plate or jug is handed to the day first so it can fly there.
-  const onTapGym = (type: GymType, from: Rect) => {
-    if (repo.getDays().days[selected]?.gym !== type) launch(selected, 'plate', from)
-    repo.tapGym(selected, type)
+  const onTapGym = (id: string, from: Rect) => {
+    if (repo.getDays().days[selected]?.gym !== id) launch(selected, 'plate', from)
+    repo.tapGym(selected, id)
   }
   const onToggleBoulder = (from: Rect) => {
     if (!repo.getDays().days[selected]?.boulder) launch(selected, 'jug', from)
@@ -56,11 +75,15 @@ export function Home() {
     applyTheme(resolveTheme(next, dark), true)
   }
 
-  const plates = useMemo(() => barbellPlates(store.days, view), [store.days, view])
+  const plates = useMemo(
+    () => barbellPlates(store.days, view).map((p) => ({ key: p.key, colour: lookup(p.type)!.colour })),
+    [store.days, view, lookup],
+  )
   const counts = useMemo(() => monthCounts(store.days, view), [store.days, view])
 
   return (
-    <div className="home">
+    <>
+    <div className="home" inert={editing || choosing}>
       <MonthHeader view={view} canNext={canGoNext(nav)} onPrev={() => go(-1)} onNext={() => go(1)} onFlipTheme={flipTheme} />
       <Barbell plates={plates} month={`${view.y}-${view.m}`} />
       <div className="counts">
@@ -72,14 +95,28 @@ export function Home() {
           Progress
         </button>
       </div>
-      <MonthGrid view={view} days={store.days} selected={selected} today={today} onSelect={onSelect} onSwipe={go} />
+      <MonthGrid view={view} days={store.days} lookup={lookup} selected={selected} today={today} onSelect={onSelect} onSwipe={go} />
       <div className="home-spacer" />
       <LogTray
-        heading={trayHeading(selected, today)}
+        heading={trayHeading(selected, today, lookup(store.days[selected]?.gym))}
         log={store.days[selected]}
+        plates={trayPlates}
         onTapGym={onTapGym}
         onToggleBoulder={onToggleBoulder}
+        onEditPlates={() => setEditing(true)}
+        pencilRef={pencil}
       />
     </div>
+    <PlatesSheet open={editing} store={store} onClose={closeSheet} />
+    {askedSplit && (
+      <SplitChooser
+        open={choosing}
+        onOwn={() => {
+          repo.markSplitChosen()
+          setEditing(true)
+        }}
+      />
+    )}
+    </>
   )
 }

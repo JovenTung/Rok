@@ -112,3 +112,42 @@ describe('flushWhenHidden', () => {
     expect(storage.writes).toBe(0)
   })
 })
+
+describe('plate edits', () => {
+  it('show at once and are saved after the frame, like day edits', () => {
+    const { repo, storage, runFrame } = setup()
+    repo.renamePlate('upper', 'Back')
+    expect(repo.getDays().types[1].name).toBe('Back')
+    expect(storage.writes).toBe(0)
+    runFrame()
+    expect(JSON.parse(storage.getItem(STORE_KEY)!).types[1].name).toBe('Back')
+  })
+  it('gives every added plate its own id', () => {
+    const { repo } = setup()
+    const a = repo.addPlate()
+    const b = repo.addPlate()
+    expect(a).not.toBe(b)
+    expect(repo.getDays().types.map((t) => t.id)).toEqual(['gym', 'upper', 'lower', a, b])
+  })
+  it('chooses a split, removes, recolours, settles a name and undoes', () => {
+    const { repo } = setup()
+    repo.tapGym(K, 'upper')
+    const before = repo.getDays().types
+    repo.chooseSplit(1)
+    expect(repo.getDays().types.filter((t) => !t.archived).map((t) => t.id)).toEqual(['push', 'pull', 'legs'])
+    repo.restorePlates(before)
+    expect(repo.getDays().types).toBe(before)
+    repo.recolourPlate('gym', 'red')
+    repo.removePlate('lower')
+    repo.renamePlate('gym', 'upper')
+    repo.settleName('gym', 'Gym')
+    expect(repo.getDays().types.map((t) => [t.name, t.colour])).toEqual([['Gym', 'red'], ['Upper', 'blue']])
+    expect(repo.getDays().days[K].gym).toBe('upper')
+  })
+  it('remembers that a split was chosen', () => {
+    const { repo } = setup()
+    repo.markSplitChosen()
+    expect(repo.getDays().settings.splitChosen).toBe(true)
+  })
+})
+

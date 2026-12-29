@@ -1,4 +1,4 @@
-import type { DateKey, DayLog, GymType } from '../storage/types'
+import type { DateKey, DayLog } from '../storage/types'
 import type { YearMonth } from './monthMath'
 import { dayKey } from './monthMath'
 
@@ -21,7 +21,7 @@ export function monthCounts(days: Days, ym: YearMonth): { gym: number; boulder: 
 
 export interface BarbellPlate {
   key: DateKey
-  type: GymType
+  type: string // the plate id
 }
 
 export function barbellPlates(days: Days, ym: YearMonth): BarbellPlate[] {
