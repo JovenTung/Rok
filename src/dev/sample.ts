@@ -1,9 +1,14 @@
 // DEV ONLY. Made-up data from design/prototype-source.html: Jan–Nov 2026 from its seed()
 // rules, December 2026 exactly as in the design screens. Never bundled in production;
 // scripts/size.mjs fails the build if the sentinel below shows up in dist.
+import { deleteDB, openDB } from 'idb'
 import { STORE_KEY, loadDayStore } from '../storage/days'
 import { defaultTypes, SPLITS } from '../storage/plates'
-import type { DayLog, DayStore, SessionType } from '../storage/types'
+import { OPEN_KEY, SETS_KEY } from '../storage/repository'
+import { SEED_EXERCISES } from '../storage/seedExercises'
+import type { DateKey, DayLog, DayStore, Exercise, SessionType, SetCounts, TopSet, Workout } from '../storage/types'
+import { DB_NAME, openWorkoutStore } from '../storage/workouts'
+import { countsOf, topSetOf } from '../workout/prefill'
 
 export const SENTINEL = 'ROK_DEV_SAMPLE'
 
@@ -85,9 +90,144 @@ function sampleStore(mode: SampleMode, theme: DayStore['settings']['theme']): Da
   return { version: 2, types: defaultTypes(), days: sampleDays(mode === 'logged'), settings }
 }
 
-export function installSample(raw: string) {
+// The prototype's exercises and the sets behind workout.png and add-exercise.png.
+// LAST is each exercise's most recent workout; earlier ones build up to it.
+const LAST: Record<string, [string, number, number[], number]> = {
+  'Bench press': ['bench-press', 60, [8, 8, 7], 0.76],
+  'Incline dumbbell press': ['incline-dumbbell-press', 22.5, [10, 9, 9], 0.7],
+  'Lateral raise': ['lateral-raise', 8, [15, 14, 12], 0.75],
+  'Triceps pushdown': ['triceps-pushdown', 25, [12, 12, 10], 0.8],
+  'Cable row': ['cable-row', 50, [10, 10, 9], 0.8],
+  'Chest fly': ['chest-fly', 15, [12, 12, 11], 0.75],
+  'Biceps curl': ['biceps-curl', 12.5, [10, 10, 8], 0.75],
+  'Lat pulldown': ['lat-pulldown', 55, [10, 9, 8], 0.82],
+  'Face pull': ['face-pull', 20, [15, 15, 15], 0.75],
+  Squat: ['squat', 80, [6, 6, 5], 0.7],
+  'Romanian deadlift': ['romanian-deadlift', 70, [8, 8, 8], 0.75],
+  'Leg extension': ['leg-extension', 45, [12, 12, 10], 0.78],
+  'Calf raise': ['calf-raise', 60, [15, 15, 14], 0.75],
+  'Leg press': ['leg-press', 140, [10, 10, 10], 0.72],
+  'Leg curl': ['leg-curl', 40, [12, 11, 10], 0.75],
+  'Hip thrust': ['hip-thrust', 80, [10, 10, 9], 0.75],
+}
+const PLAN: Record<string, string[]> = {
+  push: ['Bench press', 'Incline dumbbell press', 'Lateral raise', 'Triceps pushdown'],
+  pull: ['Cable row', 'Lat pulldown', 'Face pull', 'Biceps curl'],
+  legs: ['Squat', 'Romanian deadlift', 'Leg extension', 'Calf raise'],
+  full: ['Squat', 'Bench press', 'Cable row', 'Lateral raise'],
+  arms: ['Biceps curl', 'Triceps pushdown', 'Lateral raise'],
+  upper: ['Bench press', 'Incline dumbbell press', 'Lateral raise', 'Triceps pushdown'],
+  lower: ['Squat', 'Romanian deadlift', 'Leg extension', 'Calf raise'],
+  gym: ['Leg press', 'Bench press', 'Cable row', 'Biceps curl'],
+}
+/** One of these joins a plate's plan in turn, except on its latest day. Upper's are add-exercise.png's list. */
+const MORE: Record<string, string[]> = {
+  push: ['Chest fly'],
+  legs: ['Leg press', 'Leg curl', 'Hip thrust'],
+  full: ['Leg press', 'Lat pulldown', 'Biceps curl'],
+  upper: ['Cable row', 'Chest fly', 'Biceps curl', 'Lat pulldown', 'Face pull'],
+  lower: ['Leg press', 'Leg curl', 'Hip thrust'],
+  gym: ['Squat', 'Lateral raise', 'Chest fly', 'Leg extension', 'Triceps pushdown'],
+}
+
+const at = (date: DateKey, minute: number) => {
+  const [y, m, d] = date.split('-').map(Number)
+  return new Date(y, m - 1, d, 18, minute).getTime()
+}
+
+/** A workout for every gym day, each exercise building up to its LAST sets on its latest day. */
+function sampleWorkouts(days: Record<DateKey, DayLog>, logged: boolean): Workout[] {
+  // History only: the logged sample's own day (29 December) gets the design's sets below.
+  const dates = Object.keys(days).filter((k) => days[k].gym && k < '2026-12-29').sort()
+  const latest = new Map(dates.map((k) => [days[k].gym!, k]))
+  const seen = new Map<string, number>()
+  const plans = dates.map((k) => {
+    const g = days[k].gym!
+    const n = seen.get(g) ?? 0
+    seen.set(g, n + 1)
+    const more = MORE[g] ?? []
+    const names = [...(PLAN[g] ?? PLAN.full)]
+    if (more.length && latest.get(g) !== k) names.push(more[n % more.length])
+    return { date: k, names: names.filter((x, i) => names.indexOf(x) === i) }
+  })
+  const uses = new Map<string, DateKey[]>()
+  for (const p of plans) for (const name of p.names) uses.set(name, [...(uses.get(name) ?? []), p.date])
+  const workouts = plans.map(({ date, names }): Workout => ({
+    date,
+    updatedAt: at(date, 60),
+    items: names.map((name, i) => {
+      const [id, kg, reps, from] = LAST[name]
+      const all = uses.get(name)!
+      const k = all.indexOf(date)
+      const step = id === 'lateral-raise' ? 1 : 2.5
+      const w = k === all.length - 1 ? kg : Math.floor((kg * (from + ((1 - from) * k) / Math.max(1, all.length - 1))) / step) * step
+      return { exerciseId: id, sets: reps.map((r, j) => ({ id: `${date}-${id}-${j}`, kg: w, reps: r, at: at(date, i * 10 + j * 3) })) }
+    }),
+  }))
+  if (logged) {
+    const date = '2026-12-29'
+    const set = (kg: number, reps: number, m: number, i: string) => ({ id: `${date}-${i}`, kg, reps, at: at(date, m) })
+    workouts.push({
+      date,
+      updatedAt: at(date, 20),
+      items: [
+        { exerciseId: 'bench-press', sets: [set(60, 8, 0, 'a'), set(62.5, 8, 4, 'b'), set(62.5, 7, 8, 'c')] },
+        { exerciseId: 'incline-dumbbell-press', sets: [set(22.5, 10, 14, 'd'), set(22.5, 10, 18, 'e')] },
+        { exerciseId: 'lateral-raise', sets: [] },
+        { exerciseId: 'triceps-pushdown', sets: [] },
+      ],
+    })
+  }
+  return workouts
+}
+
+/** IndexedDB from scratch: the 16 prototype exercises and the sample workouts. Fresh: nothing, as on a new phone. */
+async function installWorkouts(days: Record<DateKey, DayLog>, mode: SampleMode) {
+  await deleteDB(DB_NAME)
+  localStorage.removeItem(OPEN_KEY)
+  if (mode === 'fresh') {
+    localStorage.removeItem(SETS_KEY)
+    return
+  }
+  ;(await openWorkoutStore()).close()
+  const workouts = sampleWorkouts(days, mode === 'logged')
+  const exercises = new Map<string, Exercise>()
+  for (const [id] of Object.values(LAST)) exercises.set(id, { ...SEED_EXERCISES.find((e) => e.id === id)!, types: [] })
+  const tops: TopSet[] = []
+  const counts: SetCounts = {}
+  for (const w of workouts) {
+    const plate = days[w.date]?.gym ?? null
+    for (const item of w.items) {
+      const e = exercises.get(item.exerciseId)!
+      const top = topSetOf(item.sets)
+      if (top) tops.push({ exerciseId: e.id, date: w.date, kg: top.kg, reps: top.reps })
+      if (plate && item.sets.length && !e.types.includes(plate)) e.types.push(plate)
+      for (const s of item.sets) e.lastUsedAt = Math.max(e.lastUsedAt ?? 0, s.at)
+    }
+    const c = countsOf(w)
+    if (c[1]) counts[w.date] = c
+  }
+  // add-exercise.png lists Upper's others in this order.
+  const order = MORE.upper.map((n) => exercises.get(LAST[n][0])!)
+  const newest = Math.max(...order.map((e) => e.lastUsedAt ?? 0))
+  order.forEach((e, i) => (e.lastUsedAt = newest + (order.length - i) * 60_000))
+
+  const db = await openDB(DB_NAME, 1)
+  const tx = db.transaction(['exercises', 'workouts', 'topSets'], 'readwrite')
+  await tx.objectStore('exercises').clear()
+  for (const e of exercises.values()) void tx.objectStore('exercises').put(e)
+  for (const w of workouts) void tx.objectStore('workouts').put(w)
+  for (const t of tops) void tx.objectStore('topSets').put(t)
+  await tx.done
+  db.close()
+  localStorage.setItem(SETS_KEY, JSON.stringify(counts))
+}
+
+export async function installSample(raw: string) {
   const mode: SampleMode = (['logged', 'ppl', 'five', 'fresh'] as const).find((m) => m === raw) ?? 'home'
   const { theme } = loadDayStore(localStorage).settings
-  localStorage.setItem(STORE_KEY, JSON.stringify(sampleStore(mode, theme)))
+  const store = sampleStore(mode, theme)
+  localStorage.setItem(STORE_KEY, JSON.stringify(store))
+  await installWorkouts(store.days, mode)
   console.info(SENTINEL, mode)
 }

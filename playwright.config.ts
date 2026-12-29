@@ -1,7 +1,10 @@
 import { defineConfig, devices } from '@playwright/test'
 
 const PORT = 5199
+// The production build, for what only it has: the service worker (offline) and the manifest.
+const PROD_PORT = 5198
 const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, timezoneId: 'Australia/Melbourne' }
+const prod = { baseURL: `http://localhost:${PROD_PORT}` }
 
 export default defineConfig({
   testDir: 'e2e',
@@ -10,14 +13,23 @@ export default defineConfig({
   fullyParallel: true,
   reporter: [['list']],
   use: { baseURL: `http://localhost:${PORT}` },
-  webServer: {
-    command: `npx vite --port ${PORT} --strictPort --bypass-lock`,
-    url: `http://localhost:${PORT}`,
-    reuseExistingServer: true,
-  },
+  webServer: [
+    {
+      command: `npx vite --port ${PORT} --strictPort --bypass-lock`,
+      url: `http://localhost:${PORT}`,
+      reuseExistingServer: true,
+    },
+    {
+      command: `npx vite build --outDir dist-e2e --emptyOutDir && npx vite preview --outDir dist-e2e --port ${PROD_PORT} --strictPort --bypass-lock`,
+      url: `http://localhost:${PROD_PORT}`,
+      reuseExistingServer: true,
+    },
+  ],
   projects: [
-    { name: 'chromium', testIgnore: /design-compare/, use: { ...devices['Desktop Chrome'], ...phone } },
-    { name: 'webkit', testIgnore: /design-compare/, use: { ...devices['Desktop Safari'], ...phone } },
+    { name: 'chromium', testIgnore: /design-compare|offline/, use: { ...devices['Desktop Chrome'], ...phone } },
+    { name: 'webkit', testIgnore: /design-compare|offline/, use: { ...devices['Desktop Safari'], ...phone } },
+    { name: 'chromium-offline', testMatch: /offline/, use: { ...devices['Desktop Chrome'], ...phone, ...prod } },
+    { name: 'webkit-offline', testMatch: /offline/, use: { ...devices['Desktop Safari'], ...phone, ...prod } },
     { name: 'design-compare', testMatch: /design-compare/, use: { ...devices['Desktop Chrome'], ...phone } },
   ],
 })

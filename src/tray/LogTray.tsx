@@ -2,6 +2,7 @@ import type { CSSProperties, Ref } from 'react'
 import { longDayName } from '../calendar/monthMath'
 import type { Plate } from '../storage/plates'
 import type { DateKey, DayLog, SessionType } from '../storage/types'
+import { ctaText } from '../workout/counts'
 import type { Rect } from './flight'
 import { JugLarge, JugSmall } from './Jug'
 import { TrayPlate } from './Plate'
@@ -15,6 +16,9 @@ interface Props {
   onTapGym: (id: string, from: Rect) => void
   onToggleBoulder: (from: Rect) => void
   onEditPlates: () => void
+  /** Exercises and sets logged on this day, if any. */
+  sets: readonly [number, number] | undefined
+  onOpenWorkout: () => void
   pencilRef?: Ref<HTMLButtonElement>
 }
 
@@ -45,7 +49,7 @@ export function trayHeading(key: DateKey, today: DateKey, plate: Plate | null = 
 /** The still box of the plate or jug inside a tray button (the drawing itself may be mid-transition). */
 const flyFrom = (button: HTMLElement): Rect => button.querySelector('[data-fly]')!.getBoundingClientRect()
 
-export function LogTray({ heading, log, plates, onTapGym, onToggleBoulder, onEditPlates, pencilRef }: Props) {
+export function LogTray({ heading, log, plates, onTapGym, onToggleBoulder, onEditPlates, sets, onOpenWorkout, pencilRef }: Props) {
   const gym = log?.gym ?? null
   const boulder = log?.boulder ?? false
   const snug = plates.length > 3
@@ -98,8 +102,12 @@ export function LogTray({ heading, log, plates, onTapGym, onToggleBoulder, onEdi
           <span className="tray-name">Boulder</span>
         </button>
       </div>
-      {gym ? (
-        <button type="button" className="press tray-cta bg-ink font-semibold text-tray">
+      {gym && sets ? (
+        <button type="button" className="press tray-cta bg-field font-semibold text-ink" onClick={onOpenWorkout}>
+          {ctaText(sets)}
+        </button>
+      ) : gym ? (
+        <button type="button" className="press tray-cta bg-ink font-semibold text-tray" onClick={onOpenWorkout}>
           Add sets and reps
         </button>
       ) : (

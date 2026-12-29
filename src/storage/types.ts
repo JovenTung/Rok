@@ -26,3 +26,37 @@ export interface DayStore {
   days: Record<DateKey, DayLog>
   settings: { theme: ThemeSetting; splitChosen: boolean }
 }
+
+// IndexedDB (PRD §6). The workout has no session type: that lives on the day.
+export interface Exercise {
+  id: string
+  name: string
+  types: string[] // SessionType ids it has been tagged with or logged under
+  area: Area | null // chart colour and suggestions; null when the user created it
+  step: number // kilograms per tap, 2.5 by default
+  lastUsedAt: number | null
+}
+export interface SetEntry {
+  id: string
+  kg: number // total lifted, bar included; one dumbbell for dumbbells; 0 is body weight
+  reps: number
+  at: number
+}
+export interface WorkoutItem {
+  exerciseId: string
+  sets: SetEntry[]
+}
+export interface Workout {
+  date: DateKey // primary key
+  items: WorkoutItem[]
+  updatedAt: number
+}
+/** The heaviest set (at least one rep) per exercise per day: what progress reads. */
+export interface TopSet {
+  exerciseId: string
+  date: DateKey
+  kg: number
+  reps: number
+}
+/** Per day: [exercises with sets, sets]. A cache of IndexedDB for the first frame. */
+export type SetCounts = Record<DateKey, [number, number]>

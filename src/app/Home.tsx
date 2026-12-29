@@ -10,9 +10,13 @@ import { SplitChooser } from '../plates/SplitChooser'
 import { activePlates, plateLookup } from '../storage/plates'
 import { repository } from '../storage/repository'
 import type { DateKey } from '../storage/types'
+import { ClearDaySheet, type ClearAsk } from '../tray/ClearDaySheet'
 import { launch, type Rect } from '../tray/flight'
 import { LogTray, trayHeading } from '../tray/LogTray'
+import { hintSeen, markHintSeen, thisDevice, wantsInstallHint } from './install'
+import { InstallHint } from './InstallHint'
 import { canGoNext, goMonth, rollToday, type Nav } from './nav'
+import { useWorkout } from './useWorkout'
 import { applyTheme, nextThemeSetting, resolveTheme, systemIsDark } from './theme'
 
 function startNav(): Nav {
@@ -23,6 +27,7 @@ function startNav(): Nav {
 export function Home() {
   const repo = repository()
   const store = useSyncExternalStore(repo.subscribe, repo.getDays)
+  const setCounts = useSyncExternalStore(repo.subscribe, repo.getSetCounts)
   const [nav, setNav] = useState(startNav)
   const { today, selected, view } = nav
 
@@ -34,6 +39,13 @@ export function Home() {
   const [askedSplit] = useState(() => !store.settings.splitChosen && Object.keys(store.days).length === 0)
   const choosing = askedSplit && !store.settings.splitChosen
   const [editing, setEditing] = useState(false)
+  // On an iPhone not yet installed: the install hint, once, after the split chooser.
+  const [hinting, setHinting] = useState(() => wantsInstallHint(thisDevice(), hintSeen()))
+  const hint = hinting && !choosing
+  const endHint = () => {
+    markHintSeen()
+    flushSync(() => setHinting(false))
+  }
   const pencil = useRef<HTMLButtonElement>(null)
   const closeSheet = useCallback(() => {
     // The screen behind stops being inert first, or the pencil can't take focus.
@@ -54,12 +66,39 @@ export function Home() {
     }
   }, [])
 
+  const workout = useWorkout(selected, !!store.days[selected]?.gym, (date) => setNav((n) => ({ ...n, selected: date, view: monthOf(date) })))
+  const away = !!workout.shown?.open
+  // Back from a workout: focus returns to the button that opened it.
+  const wasAway = useRef(false)
+  useEffect(() => {
+    if (wasAway.current && !away) document.querySelector<HTMLElement>('.tray-cta')?.focus({ preventScroll: true })
+    wasAway.current = away
+  }, [away])
+
+  // Taking the plate off a day with sets deletes them, so it asks first.
+  const [ask, setAsk] = useState<ClearAsk | null>(null)
+  const endAsk = (clear: boolean) => {
+    const a = ask
+    if (!a) return
+    flushSync(() => setAsk(null))
+    if (clear) {
+      void repo.removeWorkout(a.date).catch((err) => console.warn('Rok: could not clear the day', err))
+      if (repo.getDays().days[a.date]?.gym === a.plateId) repo.tapGym(a.date, a.plateId)
+    }
+    document.querySelector<HTMLElement>(`[data-pick="${CSS.escape(a.plateId)}"]`)?.focus({ preventScroll: true })
+  }
+
   const go = useCallback((delta: number) => setNav((n) => goMonth(n, delta)), [])
   const onSelect = useCallback((k: DateKey) => setNav((n) => (n.selected === k ? n : { ...n, selected: k })), [])
 
   // The store changes during the tap, so the calendar redraws before the next paint;
   // the plate or jug is handed to the day first so it can fly there.
   const onTapGym = (id: string, from: Rect) => {
+    const sets = repo.getSetCounts()[selected]
+    if (sets && repo.getDays().days[selected]?.gym === id) {
+      setAsk({ date: selected, plateId: id, plateName: lookup(id)?.name ?? '', sets })
+      return
+    }
     if (repo.getDays().days[selected]?.gym !== id) launch(selected, 'plate', from)
     repo.tapGym(selected, id)
   }
@@ -83,7 +122,7 @@ export function Home() {
 
   return (
     <>
-    <div className="home" inert={editing || choosing}>
+    <div className="home" inert={editing || choosing || hint || ask !== null || away} data-away={away}>
       <MonthHeader view={view} canNext={canGoNext(nav)} onPrev={() => go(-1)} onNext={() => go(1)} onFlipTheme={flipTheme} />
       <Barbell plates={plates} month={`${view.y}-${view.m}`} />
       <div className="counts">
@@ -104,10 +143,17 @@ export function Home() {
         onTapGym={onTapGym}
         onToggleBoulder={onToggleBoulder}
         onEditPlates={() => setEditing(true)}
+        sets={setCounts[selected]}
+        onOpenWorkout={workout.open}
         pencilRef={pencil}
       />
     </div>
     <PlatesSheet open={editing} store={store} onClose={closeSheet} />
+    <ClearDaySheet ask={ask} onClear={() => endAsk(true)} onKeep={() => endAsk(false)} />
+    <InstallHint open={hint} onDone={endHint} />
+    {workout.shown && workout.Screen && (
+      <workout.Screen key={workout.shown.key} data={workout.shown.data} open={workout.shown.open} instant={workout.shown.instant} onBack={workout.back} />
+    )}
     {askedSplit && (
       <SplitChooser
         open={choosing}

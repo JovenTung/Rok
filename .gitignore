@@ -8,3 +8,4 @@ e2e/.baseline
 # Personal data: never commit
 *.csv
 rok-backup*.json
+dist-e2e

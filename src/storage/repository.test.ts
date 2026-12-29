@@ -1,4 +1,6 @@
-import { describe, expect, it, vi } from 'vitest'
+import 'fake-indexeddb/auto'
+import { IDBFactory } from 'fake-indexeddb'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryStorage } from '../test/memoryStorage'
 import { STORE_KEY } from './days'
 import { createRepository, flushWhenHidden } from './repository'
@@ -151,3 +153,89 @@ describe('plate edits', () => {
   })
 })
 
+
+describe('sets and workouts', () => {
+  const S = 'rok.sets'
+  const w = (items: Record<string, number>) => ({
+    date: K,
+    updatedAt: 1,
+    items: Object.entries(items).map(([exerciseId, n]) => ({
+      exerciseId,
+      sets: Array.from({ length: n }, (_, i) => ({ id: `${exerciseId}${i}`, kg: 20, reps: 5, at: 1 })),
+    })),
+  })
+
+  beforeEach(() => {
+    globalThis.indexedDB = new IDBFactory()
+  })
+
+  it('reads the set counts in the first frame, and survives a broken copy', () => {
+    const storage = new MemoryStorage()
+    storage.setItem(S, JSON.stringify({ [K]: [2, 5] }))
+    expect(createRepository(storage, () => {}).getSetCounts()).toEqual({ [K]: [2, 5] })
+    storage.setItem(S, '{nope')
+    expect(createRepository(storage, () => {}).getSetCounts()).toEqual({})
+  })
+
+  it('counts a saved workout at once, and stores the counts after the frame', async () => {
+    const { repo, storage, runFrame } = setup()
+    const seen: unknown[] = []
+    repo.subscribe(() => seen.push(repo.getSetCounts()[K]))
+    await repo.workouts()
+    await repo.saveWorkout(w({ a: 3, b: 2, c: 0 }), 'upper', ['a', 'b'])
+    expect(seen).toContainEqual([2, 5])
+    expect(storage.getItem(S)).toBeNull()
+    runFrame()
+    expect(JSON.parse(storage.getItem(S)!)).toEqual({ [K]: [2, 5] })
+    expect(await repo.loadWorkout(K)).toMatchObject({ date: K })
+  })
+
+  it('changing the plate of a day keeps its sets', async () => {
+    const { repo } = setup()
+    repo.tapGym(K, 'upper')
+    await repo.saveWorkout(w({ a: 3 }), 'upper', ['a'])
+    repo.tapGym(K, 'lower')
+    expect(repo.getSetCounts()[K]).toEqual([1, 3])
+    expect((await repo.loadWorkout(K))?.items[0].sets).toHaveLength(3)
+  })
+
+  it('removing a workout removes its count', async () => {
+    const { repo } = setup()
+    await repo.saveWorkout(w({ a: 3 }), 'upper', ['a'])
+    await repo.removeWorkout(K)
+    expect(repo.getSetCounts()[K]).toBeUndefined()
+    expect(await repo.loadWorkout(K)).toBeNull()
+  })
+
+  it('corrects a stale count when the day is loaded', async () => {
+    const { repo, storage } = setup()
+    await repo.saveWorkout(w({ a: 3 }), 'upper', ['a'])
+    const other = createRepository(storage, () => {})
+    other.setDayCounts(K, [9, 9])
+    await other.loadWorkout(K)
+    expect(other.getSetCounts()[K]).toEqual([1, 3])
+  })
+
+  it('rebuilds every count when none were ever stored', async () => {
+    const first = setup()
+    await first.repo.saveWorkout(w({ a: 3 }), 'upper', ['a'])
+    const fresh = createRepository(new MemoryStorage(), () => {})
+    await fresh.workouts()
+    expect(fresh.getSetCounts()).toEqual({ [K]: [1, 3] })
+  })
+
+  it('opens the store once', async () => {
+    const { repo } = setup()
+    expect(await repo.workouts()).toBe(await repo.workouts())
+  })
+
+  it('remembers an open workout for 3 hours', () => {
+    const { repo } = setup()
+    const now = 1_000_000
+    repo.markOpen(K, now)
+    expect(repo.openOnLaunch(now + 2.9 * 3600_000)).toBe(K)
+    expect(repo.openOnLaunch(now + 3.1 * 3600_000)).toBeNull()
+    repo.clearOpen()
+    expect(repo.openOnLaunch(now)).toBeNull()
+  })
+})

@@ -95,6 +95,7 @@ Everything that shows a plate looks up its name, colour and height in `types`: c
 - [ ] A pencil beside the date in the tray opens the plates sheet (P2).
 - [ ] Tapping one sends it to the selected day. Its slot in the tray shows a dashed outline with a tick. Tapping the outline takes it back.
 - [ ] Tapping a past day selects it, and the tray then edits that day.
+- [ ] Tapping the active plate on a day with sets asks first, in a small sheet: "Clear Upper from Tue 29 Dec? Its 2 exercises and 5 sets will be deleted." **Clear day** (ink) deletes that day's sets and clears the plate. **Keep**, Escape or tapping outside changes nothing. Picking a different plate never asks, because the sets stay.
 - [ ] The calendar changes in the same frame as the tap. Saving happens after.
 
 **F3. Barbell**
@@ -153,6 +154,8 @@ Everything that shows a plate looks up its name, colour and height in `types`: c
 - [ ] Typing a name that doesn't exist offers to create it.
 - [ ] Ships with about 40 common exercises, each with an area: push, pull, legs or core.
 - [ ] Exercises can be renamed, reordered within a workout by dragging, and removed.
+- [ ] Tapping an exercise's name opens a small sheet: its name (renaming it changes it in every workout, with the same rules as plate names, up to 40 characters), Move up, Move down, and "Remove from workout", which offers Undo for 5 seconds.
+- [ ] Holding the name for 0.4 s lifts the row to drag it. Moving first scrolls the list instead.
 
 ### Part 3: history
 
@@ -185,12 +188,13 @@ Both tabs share one range control: 3M, 6M, 1Y. It starts on 6M.
 ### Part 5: installable
 
 **F10. Install and offline**
-- [ ] Installs from Safari and Chrome, opens full screen with its own icon.
+- [ ] Installs from Safari and Chrome, opens full screen with its own icon. The icon is the blue tray plate on the light background (`npm run icons` draws it).
 - [ ] Works fully in airplane mode after the first visit. Gyms have bad reception.
-- [ ] On iPhone, a one-time hint explains Share, then Add to Home Screen. Hide it when already installed.
+- [ ] On iPhone, a one-time hint explains Share, then Add to Home Screen. Hide it when already installed. It's a small sheet on first open, after the split chooser if that shows, with one OK button.
+- [ ] A new version downloads in the background and is switched to when the app comes back to the front with no workout open.
 
 **F11. Backup**
-- [ ] Export everything as one JSON file, and import it back.
+- [ ] Export everything as one JSON file, and import it back. Both sit under "Backup" at the bottom of the Your plates sheet. Import names what the file holds ("120 gym days and 80 workouts") and asks before replacing everything on the phone; a file that isn't a backup is refused.
 - [ ] Include `types`, archived ones too. Importing a version 1 backup runs the same migration as the app (section 6).
 
 ### Later
@@ -440,7 +444,7 @@ src/
   import/        strong.ts, ImportSheet.tsx
   workout/       WorkoutScreen.tsx, SetPlate.tsx, SetDock.tsx, ExerciseSheet.tsx, prefill.ts
   storage/       repository.ts, days.ts, plates.ts, migrate.ts, workouts.ts, seedExercises.ts
-  styles/        tokens.css, motion.css, home.css, plates.css
+  styles/        tokens.css, motion.css, home.css, plates.css, workout.css
 CLAUDE.md
 PRD.md
 ```

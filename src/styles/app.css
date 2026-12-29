@@ -4,6 +4,7 @@
 @import './motion.css';
 @import './home.css';
 @import './plates.css';
+@import './workout.css';
 
 @layer base {
   html,

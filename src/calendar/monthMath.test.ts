@@ -6,6 +6,7 @@ import {
   isFuture,
   keyToDate,
   longDayName,
+  shortDayName,
   monthLayout,
   monthOf,
   sameMonth,
@@ -99,6 +100,8 @@ describe('labels and rules', () => {
   it('names a day in full', () => {
     expect(longDayName('2026-12-29')).toBe('Tuesday 29 December')
     expect(longDayName('2026-11-01')).toBe('Sunday 1 November')
+    expect(shortDayName('2026-12-29')).toBe('Tue 29 Dec')
+    expect(shortDayName('2027-01-03')).toBe('Sun 3 Jan')
   })
   it('knows future days', () => {
     expect(isFuture('2026-12-30', '2026-12-29')).toBe(true)

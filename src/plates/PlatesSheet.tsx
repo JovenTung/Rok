@@ -4,6 +4,7 @@ import { COLOUR_ORDER, MAX_NAME, MAX_PLATES, SPLITS, activePlates, currentSplit 
 import { repository } from '../storage/repository'
 import type { DayStore, PlateColour, SessionType } from '../storage/types'
 import { FlatPlate } from '../tray/Plate'
+import { BackupRow } from './BackupRow'
 
 const COLOUR_NAME: Record<PlateColour, string> = { blue: 'Blue', red: 'Red', yellow: 'Yellow', purple: 'Purple', pink: 'Pink' }
 const UNDO_MS = 5000
@@ -164,7 +165,7 @@ export function PlatesSheet({ open, store, onClose }: Props) {
           )}
         </div>
         <h3 className="sheet-sub">Or start from a split</h3>
-        <div className="sheet-splits">
+        <div className="sheet-splits sheet-splits-undo">
           {SPLITS.map((s, i) => (
             <button
               key={s.name}
@@ -180,21 +181,22 @@ export function PlatesSheet({ open, store, onClose }: Props) {
               {s.name}
             </button>
           ))}
+          <div className="undo" data-on={!!undo} role="status">
+            <span className="undo-text">{undoText.current}</span>
+            <button
+              type="button"
+              className="press"
+              tabIndex={undo ? 0 : -1}
+              onClick={() => {
+                if (undo) repo.restorePlates(undo.types)
+                setUndo(null)
+              }}
+            >
+              Undo
+            </button>
+          </div>
         </div>
-        <div className="undo" data-on={!!undo} role="status">
-          <span className="undo-text">{undoText.current}</span>
-          <button
-            type="button"
-            className="press"
-            tabIndex={undo ? 0 : -1}
-            onClick={() => {
-              if (undo) repo.restorePlates(undo.types)
-              setUndo(null)
-            }}
-          >
-            Undo
-          </button>
-        </div>
+        <BackupRow open={open} />
       </div>
     </>
   )

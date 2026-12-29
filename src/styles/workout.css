@@ -1,0 +1,443 @@
+/* The workout screen, its set dock, the Add exercise sheet and the exercise options.
+   Sizes from design/prototype-source.html lines 92–129 and 189–196. The plate colour
+   comes from data-colour (tokens.css). Only transform and opacity move. */
+
+/* Home steps back while the workout is open; it's hidden once the workout covers it. */
+.home {
+  transition: transform 0.5s var(--ease), visibility 0s;
+}
+.home[data-away='true'] {
+  transform: translateX(-90px);
+  visibility: hidden;
+  transition: transform 0.5s var(--ease), visibility 0.5s;
+}
+
+.workout {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  overflow: hidden;
+  background-color: var(--bg);
+  transition: transform 0.5s var(--ease), visibility 0s;
+}
+/* Focus moves onto the screen itself when it opens; it needs no ring. */
+.workout:focus {
+  outline: none;
+}
+.workout[data-open='false'] {
+  transform: translateX(100%);
+  visibility: hidden;
+  /* Taps go straight through to home while it slides away. */
+  pointer-events: none;
+  transition: transform 0.5s var(--ease), visibility 0.5s;
+}
+.workout-main {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.workout-header {
+  flex: none;
+  padding: max(48px, calc(env(safe-area-inset-top) + 4px)) 20px 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.workout-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-weight: 400;
+  font-size: 26px;
+  line-height: 44px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.workout-date {
+  flex: none;
+  font-size: 16px;
+  color: var(--mut);
+}
+
+.workout-list {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: 12px 0 6px;
+  padding: 0 20px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.workout-list::-webkit-scrollbar {
+  display: none;
+}
+.workout-row {
+  padding-bottom: 16px;
+}
+.workout-list[data-dragging] .workout-row:not([data-lifted]) {
+  transition: transform 0.25s var(--ease);
+}
+.workout-row[data-lifted] {
+  position: relative;
+  z-index: 5;
+}
+.workout-row-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.workout-name {
+  min-width: 0;
+  /* A 44 px tap target around 18 px text, without moving the text. */
+  padding: 10.5px 0;
+  margin: -10.5px 0;
+  font-weight: 600;
+  font-size: 18px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  -webkit-touch-callout: none;
+}
+.workout-note {
+  flex: none;
+  font-size: 14px;
+  color: var(--mut);
+  white-space: nowrap;
+}
+.workout-best {
+  font-weight: 600;
+  color: var(--ink);
+}
+.workout-sets {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.set {
+  width: 50px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.set-disc {
+  position: relative;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background-color: var(--rim);
+  box-shadow: var(--edge);
+  outline-offset: 2px;
+}
+.set[aria-pressed='true'] .set-disc {
+  outline: 2.5px solid var(--ink);
+}
+.set-hub {
+  position: absolute;
+  inset: 8px;
+  border-radius: 50%;
+  background-color: var(--hub);
+}
+.set-reps {
+  position: relative;
+  font-weight: 700;
+  font-size: 18px;
+  color: var(--on);
+}
+.set-next {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  border: 2px dashed var(--slot);
+  display: grid;
+  place-items: center;
+}
+.set-next[aria-pressed='true'] {
+  border-style: solid;
+  border-color: var(--ink);
+  background-color: var(--tray);
+}
+.workout-add {
+  height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 17px;
+}
+
+/* Dock */
+.dock {
+  position: relative;
+  flex: none;
+  padding: 18px 20px max(22px, env(safe-area-inset-bottom));
+  border-radius: 32px 32px 0 0;
+  background-color: var(--tray);
+}
+.dock-head {
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.dock-title {
+  min-width: 0;
+  margin: 0;
+  font-weight: 700;
+  font-size: 18px;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dock-delete {
+  flex: none;
+  height: 44px;
+  padding: 0 4px;
+  font-weight: 600;
+  font-size: 16px;
+  color: var(--mut);
+}
+.dock-steppers {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.dock-stepper {
+  height: 68px;
+  padding: 0 6px;
+  border-radius: 34px;
+  background-color: var(--field);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.dock-step {
+  flex: none;
+  width: 48px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  -webkit-touch-callout: none;
+}
+.dock-step:disabled svg {
+  opacity: 0.3;
+}
+.dock-value {
+  flex: 1;
+  min-width: 0;
+  height: 56px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.1;
+  text-align: center;
+}
+.dock-value:disabled {
+  opacity: 0.4;
+}
+.dock-number {
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 25px;
+}
+.dock-unit {
+  font-size: 14px;
+  /* The prototype's unit sits in a 16 px line, so the pair centres a pixel higher. */
+  line-height: 17.6px;
+  color: var(--mut);
+}
+.dock-input {
+  width: 100%;
+  max-width: 96px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background-color: var(--tray);
+  font-family: var(--font-head);
+  font-weight: 700;
+  /* 25 px: iPhone zooms into any field under 16 px. */
+  font-size: 25px;
+  line-height: 30px;
+  text-align: center;
+  color: inherit;
+}
+.dock-input:focus,
+.dock-input:focus-visible {
+  outline: none;
+}
+.dock-log {
+  margin-top: 14px;
+  width: 100%;
+  height: 56px;
+  border-radius: 28px;
+  background-color: var(--rim);
+  box-shadow: var(--edge);
+  color: var(--on);
+  font-weight: 600;
+  font-size: 18px;
+}
+.dock-log:disabled {
+  opacity: 0.4;
+}
+.dock-undo {
+  bottom: calc(100% + 12px);
+}
+
+/* Add exercise */
+.pick-sheet {
+  height: min(640px, calc(100dvh - 24px));
+  max-height: none;
+  padding: 22px 20px 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.pick-search {
+  flex: none;
+  margin-top: 10px;
+  height: 52px;
+  padding: 0 18px;
+  border-radius: 26px;
+  background-color: var(--field);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pick-search:has(input:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.pick-search input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  /* The browser's own field padding, which the prototype kept. */
+  padding: 1px 2px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 17px;
+  color: inherit;
+}
+.pick-search input:focus,
+.pick-search input:focus-visible {
+  outline: none;
+}
+.pick-search input::placeholder,
+.options-name::placeholder {
+  color: var(--mut);
+  opacity: 1;
+}
+.pick-list {
+  flex: 1;
+  min-height: 0;
+  margin-top: 8px;
+  padding-bottom: env(safe-area-inset-bottom);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.pick-list::-webkit-scrollbar {
+  display: none;
+}
+.pick-row {
+  width: 100%;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+.pick-name {
+  min-width: 0;
+  font-weight: 600;
+  font-size: 17px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pick-last {
+  flex: none;
+  font-size: 15px;
+  color: var(--mut);
+}
+
+/* Exercise options */
+.options-title {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.options-name {
+  display: block;
+  width: 100%;
+  margin-top: 14px;
+}
+.options-note {
+  margin-top: 8px;
+  font-size: 15px;
+  color: var(--mut);
+}
+.options-actions {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+}
+.options-action {
+  height: 56px;
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  font-weight: 600;
+  font-size: 17px;
+  text-align: left;
+}
+.options-action:last-child {
+  border-bottom: 0;
+}
+.options-action:disabled {
+  opacity: 0.35;
+}
+
+/* Clearing a day that has sets */
+.clear-go,
+.clear-keep {
+  width: 100%;
+  height: 54px;
+  border-radius: 27px;
+  font-weight: 600;
+  font-size: 17px;
+}
+.clear-go {
+  margin-top: 20px;
+  background-color: var(--ink);
+  color: var(--tray);
+}
+.clear-keep {
+  margin-top: 8px;
+}
+
+/* Install hint: the Share icon sits in the sentence. */
+.hint-share {
+  display: inline-block;
+  margin: 0 3px 0 2px;
+  vertical-align: -3px;
+}

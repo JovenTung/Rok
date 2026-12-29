@@ -290,3 +290,31 @@
     height: 72px;
   }
 }
+
+/* Undo sits over the split chips, wherever they are in the sheet. */
+.sheet-splits-undo {
+  position: relative;
+}
+.sheet-splits-undo .undo {
+  left: 0;
+  right: 0;
+  bottom: 0;
+}
+
+/* Backup, under the splits */
+.chip-ink {
+  background-color: var(--ink);
+  color: var(--tray);
+}
+.backup-ask {
+  margin-top: 8px;
+  font-size: 16px;
+}
+.backup-note {
+  margin-top: 6px;
+  font-size: 15px;
+  color: var(--mut);
+}
+.backup-note:empty {
+  margin: 0;
+}
