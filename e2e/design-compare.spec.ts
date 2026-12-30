@@ -99,3 +99,40 @@ test('add exercise, light', async ({ page }) => {
   await page.waitForTimeout(700)
   await compare(page, 'add-exercise.png')
 })
+
+/** Opens Progress from the calendar and waits for it to slide in and the line to draw. */
+async function openProgress(page: Page, tab: 'Strength' | 'Days' = 'Strength') {
+  await page.getByRole('button', { name: 'Progress', exact: true }).click()
+  await page.locator('.progress[data-open="true"]').waitFor()
+  if (tab === 'Days') await page.getByRole('button', { name: 'Days', exact: true }).click()
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'))
+  await page.waitForTimeout(600)
+}
+
+// The sample's lift history isn't the prototype's, so the Strength line and the list differ;
+// the Days numbers are the prototype's own.
+for (const scheme of ['light', 'dark'] as const) {
+  const dark = scheme === 'dark' ? '-dark' : ''
+  test(`progress, strength, ${scheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme })
+    await open(page, { sample: 'logged' })
+    await openProgress(page)
+    await compare(page, `progress-strength${dark}.png`)
+  })
+
+  test(`progress, days, ${scheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme })
+    await open(page, { sample: 'logged' })
+    await openProgress(page, 'Days')
+    await compare(page, `progress-days${dark}.png`)
+  })
+}
+
+test('progress, nothing to chart yet', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' })
+  await open(page, { sample: 'fresh' })
+  await page.getByRole('button', { name: 'Gym, upper, lower', exact: true }).click()
+  await page.waitForTimeout(700)
+  await openProgress(page)
+  await compare(page, 'progress-empty.png')
+})
