@@ -2,7 +2,8 @@ import 'fake-indexeddb/auto'
 import { IDBFactory } from 'fake-indexeddb'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { MemoryStorage } from '../test/memoryStorage'
-import { backupName, backupSummary, exportBackup, parseBackup, restoreBackup } from './backup'
+import { backupName, backupSummary, backupText, parseBackup, restoreBackup } from './backup'
+import { readParts } from './exportFile'
 import { STORE_KEY } from './days'
 import { createRepository } from './repository'
 import type { Workout } from './types'
@@ -41,7 +42,7 @@ describe('backup', () => {
     const store = await a.workouts()
     const hack = store.createExercise('Hack squat', 5)
     await a.saveWorkout(workout(K, { 'bench-press': [[60, 8], [62.5, 7]], [hack.id]: [[100, 5]] }), 'upper', ['bench-press', hack.id])
-    const text = await exportBackup(a, 1234)
+    const text = backupText(a.getDays(), await readParts(), 1234)
     const backup = JSON.parse(text)
     expect(backup).toMatchObject({ app: 'rok', backup: 1, exportedAt: 1234 })
 
@@ -87,7 +88,7 @@ describe('backup', () => {
         backup: 1,
         exportedAt: 1,
         days: { version: 2, types: [], days: {}, settings: {} },
-        exercises: [{ id: 'a', name: 'Arm thing' }, { name: 'No id' }, { id: 'b', name: 'B', area: 'arms', step: -1, types: ['upper', 3] }],
+        exercises: [{ id: 'a', name: 'Arm thing' }, { name: 'No id' }, { id: 'b', name: 'B', area: 'arms', step: -1, types: ['upper', 3], deleted: true }],
         workouts: [
           workout('2026-12-01', { a: [[20, 10], [20, 0]], zzz: [[1, 1]], squat: [[80, 5]] }),
           workout('yesterday', { a: [[20, 10]] }),
@@ -97,7 +98,7 @@ describe('backup', () => {
     )!
     expect(r.exercises!.map((e) => e.id)).toEqual(['a', 'b', 'squat'])
     expect(r.exercises![0]).toEqual({ id: 'a', name: 'Arm thing', types: [], area: null, step: 2.5, lastUsedAt: null })
-    expect(r.exercises![1]).toMatchObject({ area: null, step: 2.5, types: ['upper'] })
+    expect(r.exercises![1]).toMatchObject({ area: null, step: 2.5, types: ['upper'], deleted: true })
     expect(r.workouts).toHaveLength(1)
     expect(r.workouts![0].items.map((i) => [i.exerciseId, i.sets.length])).toEqual([
       ['a', 1],

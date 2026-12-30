@@ -9,7 +9,7 @@ import { holdToDrag } from './drag'
 import { addExercise, deleteSet, editSet, logSet, moveExercise, pruneEmpty, removeExercise, restoreItem, restoreSet } from './edits'
 import { ExerciseOptions } from './ExerciseOptions'
 import { ExerciseSheet } from './ExerciseSheet'
-import { bestText, kgText, lastText, nextSet, setLabel, type Aim } from './prefill'
+import { ghostLabel, kgText, nextSet, noteText, setLabel, type Aim } from './prefill'
 import { forget, history, workoutStore, type Prepared } from './session'
 import { SetDock } from './SetDock'
 
@@ -44,6 +44,8 @@ interface Props {
   /** Shown without sliding in: the app was reopened onto a workout. */
   instant: boolean
   onBack: () => void
+  /** Opened from an exercise's sessions, Back goes there. */
+  backLabel?: string
 }
 
 /**
@@ -51,7 +53,7 @@ interface Props {
  * IndexedDB straight away, so leaving, locking the phone or the app being killed
  * loses nothing. The workout keeps the date it was opened on, even past midnight.
  */
-export function WorkoutScreen({ data, open, instant, onBack }: Props) {
+export function WorkoutScreen({ data, open, instant, onBack, backLabel = 'Back to calendar' }: Props) {
   const repo = repository()
   const store = workoutStore()
   const days = useSyncExternalStore(repo.subscribe, repo.getDays)
@@ -162,17 +164,28 @@ export function WorkoutScreen({ data, open, instant, onBack }: Props) {
       return
     }
     const id = newSetId()
-    const nextBtn = list.current?.querySelector<HTMLElement>(`[data-next="${CSS.escape(ex)}"]`)
-    const before = nextBtn?.getBoundingClientRect()
-    flushSync(() => commit(logSet(cur.current, ex, aim, id, now), [ex]))
-    // The new plate spins in and the dashed one slides along.
+    const plusOf = () => list.current?.querySelector<HTMLElement>(`[data-plus="${CSS.escape(ex)}"]`) ?? null
+    const plus = plusOf()
+    const before = plus?.getBoundingClientRect()
+    const next = logSet(cur.current, ex, aim, id, now)
+    flushSync(() => {
+      commit(next, [ex])
+      // On to the next grey plate (PRD-next Part 3), or the same numbers again past the last.
+      setAimState(aimFor(ex, next))
+      typed.current = false
+    })
+    // The new plate spins in where its grey plate was. The dashed plus slides along,
+    // or grows in once the last grey plate is filled.
     const disc = list.current?.querySelector<HTMLElement>(`[data-set="${id}"] .set-disc`)
     if (disc) play(disc, [{ transform: 'rotate(-180deg) scale(.3)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 600, easing: EASE })
-    if (nextBtn && before) {
-      const after = nextBtn.getBoundingClientRect()
-      const dx = before.left - after.left
-      const dy = before.top - after.top
-      if (dx || dy) play(nextBtn, [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 600, easing: EASE })
+    const after = plusOf()
+    if (after && after === plus && before) {
+      const now2 = after.getBoundingClientRect()
+      const dx = before.left - now2.left
+      const dy = before.top - now2.top
+      if (dx || dy) play(after, [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 600, easing: EASE })
+    } else if (after) {
+      play(after, [{ transform: 'scale(.5)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 400, easing: EASE })
     }
   }
 
@@ -237,7 +250,7 @@ export function WorkoutScreen({ data, open, instant, onBack }: Props) {
     <div ref={root} tabIndex={-1} className="workout" data-open={open} data-colour={plate?.colour ?? 'grey'} inert={!open} aria-hidden={!open}>
       <div className="workout-main" inert={busy}>
         <header className="workout-header">
-          <button type="button" className="press icon-btn" aria-label="Back to calendar" onClick={onBack}>
+          <button type="button" className="press icon-btn" aria-label={backLabel} onClick={onBack}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M15 5l-7 7 7 7" />
             </svg>
@@ -250,8 +263,9 @@ export function WorkoutScreen({ data, open, instant, onBack }: Props) {
           {w.items.map((item) => {
             const id = item.exerciseId
             const name = store.exercise(id)?.name ?? 'Exercise'
-            const bt = bestText(item.sets, best.get(id) ?? null)
+            const note = noteText(item.sets, last.get(id), best.get(id))
             const nextOn = target.ex === id && target.set < 0
+            const waiting = last.get(id)?.sets.slice(item.sets.length) ?? []
             return (
               <div key={id} className="workout-row" data-row data-ex={id}>
                 <div className="workout-row-head">
@@ -265,7 +279,7 @@ export function WorkoutScreen({ data, open, instant, onBack }: Props) {
                   >
                     {name}
                   </button>
-                  <span className={bt ? 'workout-note workout-best' : 'workout-note'}>{bt ?? lastText(last.get(id) ?? null)}</span>
+                  {note && <span className={note === 'First time' ? 'workout-note' : 'workout-note workout-best'}>{note}</span>}
                 </div>
                 <div className="workout-sets">
                   {item.sets.map((s, j) => (
@@ -285,16 +299,38 @@ export function WorkoutScreen({ data, open, instant, onBack }: Props) {
                       <span className="set-kg">{kgText(s.kg)}</span>
                     </button>
                   ))}
-                  <button
-                    type="button"
-                    className="press set-next"
-                    data-next={id}
-                    aria-label={`Next set of ${name}`}
-                    aria-pressed={nextOn}
-                    onClick={() => (nextOn ? undefined : choose(id))}
-                  >
-                    <Plus />
-                  </button>
+                  {waiting.map((s, k) => {
+                    const j = item.sets.length + k
+                    return (
+                      <button
+                        key={`ghost ${j}`}
+                        type="button"
+                        className="press set-ghost"
+                        aria-label={ghostLabel(name, j, s)}
+                        aria-pressed={nextOn && k === 0}
+                        onClick={() => (nextOn ? undefined : choose(id))}
+                      >
+                        <span className="set-disc">
+                          <span className="set-hub" />
+                          <span className="set-reps font-head">{s.reps}</span>
+                        </span>
+                        <span className="set-kg">{kgText(s.kg)}</span>
+                      </button>
+                    )
+                  })}
+                  {waiting.length === 0 && (
+                    <button
+                      key="plus"
+                      type="button"
+                      className="press set-next"
+                      data-plus={id}
+                      aria-label={`Next set of ${name}`}
+                      aria-pressed={nextOn}
+                      onClick={() => (nextOn ? undefined : choose(id))}
+                    >
+                      <Plus />
+                    </button>
+                  )}
                 </div>
               </div>
             )

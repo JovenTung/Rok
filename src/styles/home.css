@@ -27,12 +27,6 @@
 .icon-btn:disabled svg {
   opacity: 0.3;
 }
-.theme-icon {
-  transition: transform 0.4s var(--ease);
-}
-[data-theme='dark'] .theme-icon {
-  transform: rotate(180deg);
-}
 
 /* Barbell */
 .barbell {

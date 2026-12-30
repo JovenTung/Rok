@@ -17,8 +17,8 @@ import { hintSeen, markHintSeen, thisDevice, wantsInstallHint } from './install'
 import { InstallHint } from './InstallHint'
 import { canGoNext, goMonth, rollToday, type Nav } from './nav'
 import { useProgress } from './useProgress'
+import { useScreens } from './useScreens'
 import { useWorkout } from './useWorkout'
-import { applyTheme, nextThemeSetting, resolveTheme, systemIsDark } from './theme'
 
 function startNav(): Nav {
   const today = todayKey()
@@ -48,10 +48,13 @@ export function Home() {
     flushSync(() => setHinting(false))
   }
   const pencil = useRef<HTMLButtonElement>(null)
+  // Your plates opens from the tray's pencil or the profile's Plates row; focus goes back there.
+  const platesFromScreen = useRef(false)
   const closeSheet = useCallback(() => {
     // The screen behind stops being inert first, or the pencil can't take focus.
     flushSync(() => setEditing(false))
-    pencil.current?.focus({ preventScroll: true })
+    if (!platesFromScreen.current) pencil.current?.focus({ preventScroll: true })
+    platesFromScreen.current = false
   }, [])
 
   // "Today" moves on when the app comes back to the front after midnight.
@@ -69,18 +72,31 @@ export function Home() {
 
   const workout = useWorkout(selected, !!store.days[selected]?.gym, (date) => setNav((n) => ({ ...n, selected: date, view: monthOf(date) })))
   const progress = useProgress()
-  const away = !!workout.shown?.open || !!progress.shown?.open
-  // Back from a workout or Progress: focus returns to the button that opened it, and
-  // Progress reads again if the workout changed anything.
+  // Profile, Exercises, one exercise and Privacy. They can open a workout, Progress on a
+  // lift, or Your plates over themselves.
+  const screens = useScreens({
+    openWorkout: (date) => workout.openDate(date),
+    openChart: (id) => progress.open(id),
+    openPlates: () => {
+      platesFromScreen.current = true
+      setEditing(true)
+    },
+  })
+  const overScreens = !!workout.shown?.open || !!progress.shown?.open
+  const away = overScreens || screens.open
+  // Back to the calendar: focus returns to the button that opened what was over it.
   const wasAway = useRef(false)
   const opener = useRef<string>('.tray-cta')
   useEffect(() => {
-    if (wasAway.current && !away) {
-      document.querySelector<HTMLElement>(opener.current)?.focus({ preventScroll: true })
-      progress.refresh()
-    }
+    if (wasAway.current && !away) document.querySelector<HTMLElement>(opener.current)?.focus({ preventScroll: true })
     wasAway.current = away
-  }, [away]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [away])
+  // Back from a workout or Progress: Progress reads again if the workout changed anything.
+  const wasOver = useRef(false)
+  useEffect(() => {
+    if (wasOver.current && !overScreens) progress.refresh()
+    wasOver.current = overScreens
+  }, [overScreens]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Taking the plate off a day with sets deletes them, so it asks first.
   const [ask, setAsk] = useState<ClearAsk | null>(null)
@@ -114,13 +130,6 @@ export function Home() {
     repo.toggleBoulder(selected)
   }
 
-  const flipTheme = () => {
-    const dark = systemIsDark()
-    const next = nextThemeSetting(store.settings.theme, dark)
-    repo.setThemeSetting(next)
-    applyTheme(resolveTheme(next, dark), true)
-  }
-
   const plates = useMemo(
     () => barbellPlates(store.days, view).map((p) => ({ key: p.key, colour: lookup(p.type)!.colour })),
     [store.days, view, lookup],
@@ -130,7 +139,12 @@ export function Home() {
   return (
     <>
     <div className="home" inert={editing || choosing || hint || ask !== null || away} data-away={away}>
-      <MonthHeader view={view} canNext={canGoNext(nav)} onPrev={() => go(-1)} onNext={() => go(1)} onFlipTheme={flipTheme} />
+      <MonthHeader view={view} canNext={canGoNext(nav)} onPrev={() => go(-1)} onNext={() => go(1)}
+        onProfile={() => {
+          opener.current = '.profile-btn'
+          screens.push('profile')
+        }}
+      />
       <Barbell plates={plates} month={`${view.y}-${view.m}`} />
       <div className="counts">
         <p className="text-[17px] font-medium">{countsLine(counts)}</p>
@@ -165,14 +179,40 @@ export function Home() {
         pencilRef={pencil}
       />
     </div>
+    {screens.list.map((s, i) => (
+      <s.Screen
+        key={s.key}
+        open={s.open}
+        covered={overScreens || screens.list.slice(i + 1).some((t) => t.open)}
+        blocked={editing}
+        arg={s.arg}
+        data={s.data}
+        nav={screens.nav}
+      />
+    ))}
     <PlatesSheet open={editing} store={store} onClose={closeSheet} />
     <ClearDaySheet ask={ask} onClear={() => endAsk(true)} onKeep={() => endAsk(false)} />
     <InstallHint open={hint} onDone={endHint} />
     {workout.shown && workout.Screen && (
-      <workout.Screen key={workout.shown.key} data={workout.shown.data} open={workout.shown.open} instant={workout.shown.instant} onBack={workout.back} />
+      <workout.Screen
+        key={workout.shown.key}
+        data={workout.shown.data}
+        open={workout.shown.open}
+        instant={workout.shown.instant}
+        onBack={workout.back}
+        backLabel={screens.open ? 'Back to the exercise' : undefined}
+      />
     )}
     {progress.shown && progress.Screen && (
-      <progress.Screen key={progress.shown.key} data={progress.shown.data} open={progress.shown.open} store={store} onBack={progress.back} />
+      <progress.Screen
+        key={progress.shown.key}
+        data={progress.shown.data}
+        open={progress.shown.open}
+        store={store}
+        onBack={progress.back}
+        initial={progress.shown.initial}
+        backLabel={progress.shown.initial ? 'Back to the exercise' : undefined}
+      />
     )}
     {askedSplit && (
       <SplitChooser

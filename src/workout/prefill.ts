@@ -18,12 +18,20 @@ export interface Aim {
 }
 
 /**
- * What the dock offers for the next set: the previous set in this workout; for the
- * first set, the first set from last time; with no history, 20 kg × 10 (body weight
- * for bodyweight exercises).
+ * What the dock offers for the next set (PRD-next Part 3). Last time's sets wait as
+ * grey plates; the next one to fill gives its reps, and its weight too unless the set
+ * just logged differs in weight from last time's, which keeps today's weight. Past the
+ * last grey plate, the previous set again. With no history, 20 kg × 10 (body weight for
+ * bodyweight exercises).
  */
-export function nextSet(sets: SetEntry[], last: Last | null, exerciseId: string): Aim {
-  const prev = sets[sets.length - 1] ?? last?.sets[0]
+export function nextSet(sets: readonly Aim[], last: Last | null, exerciseId: string): Aim {
+  const n = sets.length
+  const ghost = last?.sets[n]
+  const prev = sets[n - 1]
+  if (ghost) {
+    const kg = prev && prev.kg !== last!.sets[n - 1].kg ? prev.kg : ghost.kg
+    return { kg, reps: ghost.reps }
+  }
   if (prev) return { kg: prev.kg, reps: prev.reps }
   return { kg: BODYWEIGHT.has(exerciseId) ? 0 : 20, reps: 10 }
 }
@@ -48,23 +56,29 @@ export function kgText(kg: number): string {
   return kg === 0 ? 'Body' : `${formatKg(kg)} kg`
 }
 
-/** "Last 22.5 kg × 10, 9, 9": the heaviest weight last time and the reps done at it. */
-export function lastText(last: Last | null): string {
-  if (!last || last.sets.length === 0) return 'First time'
-  const top = Math.max(...last.sets.map((s) => s.kg))
-  const reps = last.sets.filter((s) => s.kg === top).map((s) => s.reps)
-  return `Last ${kgText(top)} × ${reps.join(', ')}`
-}
-
 /** "New best, 62.5 kg" when today's top set beats every earlier day. Never on a first time. */
 export function bestText(sets: readonly Aim[], bestBefore: number | null): string | null {
   const top = topSetOf(sets)
   return top && bestBefore !== null && top.kg > bestBefore ? `New best, ${kgText(top.kg)}` : null
 }
 
+/**
+ * The note at the right of an exercise: "New best, 62.5 kg", or "First time" when it has
+ * no last time. `undefined` means last time is still loading, so nothing shows yet.
+ */
+export function noteText(sets: readonly Aim[], last: Last | null | undefined, bestBefore: number | null | undefined): string | null {
+  return bestText(sets, bestBefore ?? null) ?? (last === null ? 'First time' : null)
+}
+
+const spoken = (s: Aim) => `${s.kg === 0 ? 'body weight' : `${formatKg(s.kg)} kilograms`}, ${plural(s.reps, 'rep')}`
+
 export function setLabel(exercise: string, index: number, s: Aim): string {
-  const weight = s.kg === 0 ? 'body weight' : `${formatKg(s.kg)} kilograms`
-  return `${exercise} set ${index + 1}, ${weight}, ${plural(s.reps, 'rep')}`
+  return `${exercise} set ${index + 1}, ${spoken(s)}`
+}
+
+/** "Bench press, last time set 2, 60 kilograms, 8 reps, not logged yet" */
+export function ghostLabel(exercise: string, index: number, s: Aim): string {
+  return `${exercise}, last time set ${index + 1}, ${spoken(s)}, not logged yet`
 }
 
 /**

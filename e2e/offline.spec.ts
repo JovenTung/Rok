@@ -33,6 +33,47 @@ test('works offline after the first visit: days, sets and a renamed plate are al
   await page.locator('.tray-cta').click()
   await expect(page.locator('.workout-row .set')).toHaveCount(3)
   await expect(page.locator('.workout-title')).toHaveText('Back')
+
+  // So do the screens that load only when opened: Profile, Exercises, one exercise,
+  // Import from Strong, Delete and Privacy.
+  await button(page, 'Back to calendar').click()
+  await button(page, 'Profile').click()
+  await expect(page.getByRole('region', { name: 'Profile' })).toBeVisible()
+  await page.locator('.profile-row', { hasText: /^Exercises/ }).click()
+  await page.locator('.ex-row', { hasText: 'Lat pulldown' }).click()
+  await expect(page.getByRole('region', { name: 'Lat pulldown' })).toBeVisible()
+  await button(page, 'Back to exercises').click()
+  await button(page, 'Back to profile').click()
+  for (const [name, dialog] of [
+    ['Import from Strong', 'Import from Strong'],
+    ['Delete my training', 'Delete your training?'],
+  ]) {
+    await page.locator('.profile-row, .profile-quiet', { hasText: new RegExp(`^${name}`) }).click()
+    await expect(page.getByRole('dialog', { name: dialog })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog', { name: dialog })).toBeHidden()
+  }
+  await page.locator('.profile-row', { hasText: /^Privacy/ }).click()
+  await expect(page.getByRole('region', { name: 'Privacy' })).toContainText('Tokyo')
+})
+
+test('/privacy opens on its own without saving anything, and an unknown page is a 404', async ({ page }) => {
+  const res = await page.goto('/privacy')
+  expect(res?.status()).toBe(200)
+  await expect(page.getByText('Everything stays on your phone unless you sign in.')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'joventung88@gmail.com' })).toBeVisible()
+  const kept = await page.evaluate(async () => ({ keys: Object.keys(localStorage), dbs: (await indexedDB.databases()).map((d) => d.name) }))
+  expect(kept).toEqual({ keys: [], dbs: [] })
+  await button(page, 'Open my calendar').click()
+  await expect(page.locator('.days')).toBeVisible()
+
+  const missing = await page.request.get('/no-such-page')
+  expect(missing.status()).toBe(404)
+  await page.goto('/no-such-page')
+  await expect(page.getByRole('heading', { name: 'This page doesn’t exist' })).toBeVisible()
+  await button(page, 'Open my calendar').click()
+  await expect(page.locator('.days')).toBeVisible()
+  expect(new URL(page.url()).pathname).toBe('/')
 })
 
 test('installs: manifest, icons and Home Screen tags', async ({ page }) => {

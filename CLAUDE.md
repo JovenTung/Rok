@@ -16,7 +16,7 @@ If a design skill suggests a different font, colour, layout or animation library
 
 - The jug is the only pixel-art element. Everything else is smooth.
 - Flat backgrounds. No dots, textures or patterns anywhere.
-- Speed comes first. Stay under 100 KB of gzipped JavaScript. No animation or chart libraries.
+- Speed comes first. The JavaScript needed to open the calendar stays under 100 KB gzipped, and all JavaScript together under 200 KB. Everything else loads when it's opened. Report both numbers after each part. If the first load goes over 100 KB, stop and ask before trying Preact. No animation or chart libraries.
 - Build date keys from local date parts. Never use `toISOString()` for a calendar day.
 - Save every set the moment it's logged.
 - Animate `transform` and `opacity` only, and never block a tap while something is moving.

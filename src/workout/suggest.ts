@@ -33,7 +33,7 @@ export function suggestions(
   const fitting: Exercise[] = []
   const rest: Exercise[] = []
   for (const e of exercises) {
-    if (inWorkout.has(e.id)) continue
+    if (e.deleted || inWorkout.has(e.id)) continue
     if (q && !e.name.toLowerCase().includes(q)) continue
     if (plate && e.types.includes(plate.id)) logged.push(e)
     else if (fits(e)) fitting.push(e)
@@ -43,6 +43,7 @@ export function suggestions(
     kind: 'exercise' as const,
     exercise,
   }))
-  if (q && !exercises.some((e) => e.name.toLowerCase() === q)) out.push({ kind: 'create', name })
+  // A deleted exercise's name is offered as new: making it brings the old one back.
+  if (q && !exercises.some((e) => !e.deleted && e.name.toLowerCase() === q)) out.push({ kind: 'create', name })
   return out
 }

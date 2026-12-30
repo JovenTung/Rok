@@ -1,0 +1,39 @@
+/* Privacy (design/screens/privacy.png; prototype-source.html lines 237–247). */
+.privacy {
+  /* The text starts 96 px down, 4 px under the header. */
+  padding: 4px 20px max(28px, env(safe-area-inset-bottom));
+}
+.privacy-page {
+  min-height: 100%;
+  background-color: var(--bg);
+}
+.privacy p {
+  margin: 4px 0 0;
+  font-size: 17px;
+  line-height: 1.45;
+  color: var(--mut);
+}
+.privacy a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.privacy .privacy-lead {
+  margin-top: 10px;
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 24px;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+.privacy h2 {
+  margin: 24px 0 0;
+  font-weight: 600;
+  font-size: 18px;
+}
+.privacy .privacy-date {
+  margin-top: 24px;
+  font-size: 16px;
+  line-height: 1.3;
+}

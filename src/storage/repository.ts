@@ -1,7 +1,8 @@
 import { countsOf } from '../workout/counts'
 import * as days from './days'
 import * as plates from './plates'
-import type { DateKey, DayStore, PlateColour, SessionType, SetCounts, ThemeSetting, Workout } from './types'
+import { MAX_PERSON_NAME, V1_COPY_KEY } from './migrate'
+import type { DateKey, DayLog, DayStore, Exercise, PlateColour, SessionType, SetCounts, ThemeSetting, Workout } from './types'
 import type { WorkoutStore } from './workouts'
 
 // The one storage facade. The UI reads snapshots and calls these methods; it never
@@ -50,6 +51,13 @@ export interface Repository {
   markOpen(date: DateKey, now: number): void
   clearOpen(): void
   openOnLaunch(now: number): DateKey | null
+
+  /** The optional name on the profile, up to 24 characters. Blank forgets it. */
+  setName(text: string): void
+  /** Writes a Strong import: its exercises and workouts, then its days, saved at once. */
+  importStrong(plan: { days: Record<DateKey, DayLog>; workouts: readonly Workout[]; exercises: readonly Exercise[] }): Promise<void>
+  /** Deletes all training on this phone: days, plates, name, workouts, exercises, counts and old copies. Keeps the theme. */
+  wipe(): Promise<void>
 }
 
 export const SETS_KEY = 'rok.sets'
@@ -193,6 +201,10 @@ export function createRepository(storage: Storage, schedule: Schedule = afterPai
     },
     saveWorkout(workout, plateId, changedIds) {
       setDayCounts(workout.date, countsOf(workout))
+      // Sets logged or changed on an imported day: a later import leaves the day alone.
+      const cur = current()
+      const day = cur.days[workout.date]
+      if (day?.source === 'strong') update({ ...cur, days: { ...cur.days, [workout.date]: { ...day, source: 'manual', updatedAt: Date.now() } } })
       return opened ? opened.save(workout, plateId, changedIds) : workouts().then((s) => s.save(workout, plateId, changedIds))
     },
     async removeWorkout(date) {
@@ -213,6 +225,29 @@ export function createRepository(storage: Storage, schedule: Schedule = afterPai
     },
     markOpen: (date, now) => writeJson(storage, OPEN_KEY, { date, at: now }),
     clearOpen: () => writeJson(storage, OPEN_KEY, null),
+    setName(text) {
+      const cur = current()
+      const name = text.slice(0, MAX_PERSON_NAME)
+      const { name: _, ...rest } = cur.settings
+      if (name === (cur.settings.name ?? '') || (!name.trim() && cur.settings.name === undefined)) return
+      update({ ...cur, settings: name.trim() ? { ...rest, name } : rest })
+    },
+    async importStrong(plan) {
+      await (await workouts()).importWorkouts(plan.workouts, plan.exercises)
+      for (const w of plan.workouts) setDayCounts(w.date, countsOf(w))
+      const cur = current()
+      update({ ...cur, days: { ...cur.days, ...plan.days }, settings: { ...cur.settings, splitChosen: true } })
+      flush()
+    },
+    async wipe() {
+      await (await workouts()).clearAll()
+      counts = {}
+      countsDirty = true
+      touched.clear()
+      for (const key of [V1_COPY_KEY, days.BROKEN_KEY, OPEN_KEY]) writeJson(storage, key, null)
+      update({ ...days.emptyStore(), settings: { theme: current().settings.theme, splitChosen: false } })
+      flush()
+    },
     openOnLaunch(now) {
       const o = readJson(storage, OPEN_KEY) as { date?: unknown; at?: unknown } | undefined
       const fresh = typeof o?.at === 'number' && now - o.at >= 0 && now - o.at < REOPEN_FOR_MS

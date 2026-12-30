@@ -12,11 +12,6 @@ export function resolveTheme(setting: ThemeSetting, systemDark: boolean): Resolv
 }
 
 /** Flip light and dark. Landing on the phone's own setting means "follow the phone" again. */
-export function nextThemeSetting(setting: ThemeSetting, systemDark: boolean): ThemeSetting {
-  const flipped: Resolved = resolveTheme(setting, systemDark) === 'dark' ? 'light' : 'dark'
-  return flipped === (systemDark ? 'dark' : 'light') ? 'system' : flipped
-}
-
 export function systemIsDark(): boolean {
   return matchMedia(DARK_QUERY).matches
 }

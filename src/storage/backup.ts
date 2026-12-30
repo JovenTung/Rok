@@ -1,15 +1,16 @@
 import { countsOf, plural } from '../workout/counts'
 import { MAX_EXERCISE_NAME } from '../workout/suggest'
+import { BACKUP_VERSION } from './exportFile'
 import { toV2 } from './migrate'
 import { AREAS } from './plates'
 import type { Repository } from './repository'
 import { SEED_EXERCISES } from './seedExercises'
-import type { Area, DateKey, DayStore, Exercise, SetCounts, SetEntry, Workout, WorkoutItem } from './types'
+import type { Area, DayStore, Exercise, SetCounts, SetEntry, Workout, WorkoutItem } from './types'
 
 // Backup (PRD F11): everything in one JSON file, and back. Loaded only when Export or
 // Import is tapped. Restoring replaces everything on the phone.
 
-export const BACKUP_VERSION = 1
+export { BACKUP_VERSION, backupName, backupText } from './exportFile'
 
 export interface Backup {
   app: 'rok'
@@ -32,27 +33,6 @@ const isRecord = (x: unknown): x is Record<string, unknown> => !!x && typeof x =
 const isNumber = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x)
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 
-export const backupName = (today: DateKey) => `rok-backup-${today}.json`
-
-/** The IndexedDB part of a backup. Read ahead, so Export can share the file inside the tap (iPhone needs that). */
-export interface BackupParts {
-  exercises: Exercise[]
-  workouts: Workout[]
-}
-
-export async function loadBackupParts(repo: Repository): Promise<BackupParts> {
-  const store = await repo.workouts()
-  return { exercises: store.exercises(), workouts: await store.allWorkouts() }
-}
-
-export function backupText(days: DayStore, parts: BackupParts, now: number): string {
-  const backup: Backup = { app: 'rok', backup: BACKUP_VERSION, exportedAt: now, days, ...parts }
-  return JSON.stringify(backup)
-}
-
-export async function exportBackup(repo: Repository, now: number): Promise<string> {
-  return backupText(repo.getDays(), await loadBackupParts(repo), now)
-}
 
 function exercise(x: unknown): Exercise | null {
   if (!isRecord(x) || typeof x.id !== 'string' || !x.id || typeof x.name !== 'string' || !x.name.trim()) return null
@@ -63,6 +43,7 @@ function exercise(x: unknown): Exercise | null {
     area: AREAS.includes(x.area as Area) ? (x.area as Area) : null,
     step: isNumber(x.step) && x.step > 0 ? x.step : 2.5,
     lastUsedAt: isNumber(x.lastUsedAt) ? x.lastUsedAt : null,
+    ...(x.deleted === true ? { deleted: true as const } : {}),
   }
 }
 

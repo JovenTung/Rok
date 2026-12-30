@@ -37,6 +37,10 @@
   --grey-c: #a9b7c8;
   --grey-fg: #131a26;
   --jug: #3dbd85;
+
+  /* Last time's sets, waiting on the workout screen (PRD-next Part 3). Text uses --mut. */
+  --ghost: #c9d3df;
+  --ghost-c: #dbe2eb;
 }
 
 :root[data-theme='dark'] {
@@ -49,6 +53,8 @@
   --steel: #46536a;
   --steel2: #77859d;
   --field: #2d394e;
+  --ghost: #334059;
+  --ghost-c: #273245;
 
   --blue-line: #4b96f3;
   --red-line: #f4604f;

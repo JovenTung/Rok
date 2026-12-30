@@ -33,16 +33,22 @@ test('theme follows the phone until overridden, and the override is remembered',
   await page.emulateMedia({ colorScheme: 'dark' })
   await expect.poll(theme).toBe('dark')
 
-  // Override to light against a dark phone, then reload: still light.
-  await page.getByRole('button', { name: 'Switch between light and dark' }).click()
+  // Profile, Appearance: Light against a dark phone, then reload: still light.
+  const appearance = async (name: string) => {
+    if (!(await page.getByRole('region', { name: 'Profile' }).isVisible())) await page.getByRole('button', { name: 'Profile', exact: true }).click()
+    await page.getByRole('group', { name: 'Appearance' }).getByRole('button', { name }).click()
+  }
+  await appearance('Light')
   await expect.poll(theme).toBe('light')
   await page.reload()
   await page.locator('.days').waitFor()
   expect(await theme()).toBe('light')
 
-  // Flip again: back to dark, which matches the phone, so it follows the phone again.
-  await page.getByRole('button', { name: 'Switch between light and dark' }).click()
+  // Auto follows the phone again.
+  await appearance('Auto')
   await expect.poll(theme).toBe('dark')
   await page.emulateMedia({ colorScheme: 'light' })
   await expect.poll(theme).toBe('light')
+  await appearance('Dark')
+  await expect.poll(theme).toBe('dark')
 })

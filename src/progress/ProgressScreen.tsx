@@ -21,6 +21,9 @@ interface Props {
   open: boolean
   store: DayStore
   onBack: () => void
+  /** The lift to open on, from an exercise's Chart button. */
+  initial?: string
+  backLabel?: string
 }
 
 /** The app's column is at most 480 px wide (PRD-next Part 1). */
@@ -50,11 +53,13 @@ function Spark({ lift }: { lift: Lift }) {
   )
 }
 
-export function ProgressScreen({ data, open, store, onBack }: Props) {
+export function ProgressScreen({ data, open, store, onBack, initial, backLabel = 'Back to calendar' }: Props) {
   const [tab, setTab] = useState<Tab>('strength')
-  const [range, setRange] = useState<Range>(6)
+  const [range, setRange] = useState<Range>(() =>
+    initial && !liftsInRange(data.tops, data.today, 6).some((l) => l.id === initial) ? 12 : 6,
+  )
   const lifts = useMemo(() => liftsInRange(data.tops, data.today, range), [data, range])
-  const [chosen, setChosen] = useState<string | null>(null)
+  const [chosen, setChosen] = useState<string | null>(initial ?? null)
   const lift = lifts.find((l) => l.id === chosen) ?? latestLift(lifts)
   const width = useColumnWidth() - 40
   const root = useRef<HTMLElement>(null)
@@ -82,7 +87,7 @@ export function ProgressScreen({ data, open, store, onBack }: Props) {
   return (
     <section ref={root} tabIndex={-1} className="progress" data-open={open} inert={!open} aria-hidden={!open} aria-label="Progress">
       <header className="screen-header">
-        <button type="button" className="press icon-btn" aria-label="Back to calendar" onClick={onBack}>
+        <button type="button" className="press icon-btn" aria-label={backLabel} onClick={onBack}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M15 5l-7 7 7 7" />
           </svg>

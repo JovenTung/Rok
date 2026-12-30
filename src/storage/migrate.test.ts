@@ -88,6 +88,14 @@ describe('toV2', () => {
     expect(toV2(input)!.days).toBe(days)
   })
 
+  it('keeps the name from the profile, cut to 24 characters, and drops one that is not text', () => {
+    const v2 = (settings: object) => toV2({ version: 2, types: [], days: {}, settings })!.settings
+    expect(v2({ theme: 'dark', splitChosen: true, name: 'Joven' })).toEqual({ theme: 'dark', splitChosen: true, name: 'Joven' })
+    expect(v2({ name: 'x'.repeat(30) }).name).toHaveLength(24)
+    expect(v2({ name: 3 })).not.toHaveProperty('name')
+    expect(v2({ name: '  ' })).not.toHaveProperty('name')
+  })
+
   it('gives the same result when run on its own output', () => {
     const once = toV2(JSON.parse(v1(sampleDays(true))))!
     expect(toV2(JSON.parse(JSON.stringify(once)))).toEqual(once)
