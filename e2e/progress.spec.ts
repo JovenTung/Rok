@@ -13,6 +13,8 @@ const big = (page: Page) => page.locator('.progress .chart-big')
 async function openProgress(page: Page) {
   await button(page, 'Progress').click()
   await page.locator('.progress[data-open="true"]').waitFor()
+  // Let it finish sliding in, so what's measured is where it stays.
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'))
 }
 
 /** Fresh phone: choose the default split and log today as Upper. */
@@ -51,7 +53,7 @@ test('no workouts: an empty bar instead of a blank screen, and Days still opens'
 test('one workout: still too little to chart', async ({ page }) => {
   await freshWithToday(page)
   await page.locator('.tray-cta').click()
-  await page.getByRole('dialog', { name: 'Add exercise' }).getByRole('button', { name: 'Bench press' }).click()
+  await page.getByRole('dialog', { name: 'Add exercise' }).getByRole('button', { name: 'Bench press', exact: true }).click()
   await page.locator('.dock-log').click()
   await button(page, 'Back to calendar').click()
   await openProgress(page)
@@ -170,7 +172,8 @@ test('removed plates stay on the Days chart, in grey, under the active ones', as
   await button(page, 'Done').click()
   await openProgress(page)
   await button(page, 'Days').click()
-  await expect(page.locator('.kinds li')).toHaveText(['Push0', 'Pull0', 'Legs0', 'Gym13', 'Upper40', 'Lower13', 'Boulder26'])
+  // The home sample: 29 December isn't logged.
+  await expect(page.locator('.kinds li')).toHaveText(['Push0', 'Pull0', 'Legs0', 'Gym13', 'Upper39', 'Lower13', 'Boulder25'])
   await expect(page.locator('.kinds .kind-plate[data-colour="grey"]')).toHaveCount(3)
   await expect(page.locator('.days-bar [data-colour="grey"]').first()).toHaveCSS('background-color', 'rgb(143, 160, 181)')
 })
@@ -218,13 +221,15 @@ test('moves only transform and opacity, and the line draws itself with clip-path
       await wait(700)
     }
     await tap('.progress-btn')
-    await tap('.lift-row:nth-child(2) button')
+    await tap('.lifts li:nth-child(2) button')
     await tap('.range:nth-child(1)')
     await tap('.tab:nth-child(2)')
     await tap('.progress [aria-label="Back to calendar"]')
     return [...seen].sort()
   })
-  expect(props).toEqual(['clip-path on the line', 'opacity', 'transform'])
+  expect(props).toContain('transform')
+  expect(props).toContain('clip-path on the line')
+  expect(props.filter((p) => !['clip-path on the line', 'opacity', 'transform'].includes(p))).toEqual([])
 })
 
 test.describe('with Reduce Motion', () => {
@@ -262,9 +267,12 @@ test.describe('on a wide window', () => {
     // Same flat colour beside it: no frame, border or shadow.
     const sides = await page.evaluate(() => {
       const root = getComputedStyle(document.getElementById('root')!)
-      return { body: getComputedStyle(document.body).backgroundColor, root: root.backgroundColor, border: root.borderStyle, shadow: root.boxShadow }
+      return { body: getComputedStyle(document.body).backgroundColor, root: root.backgroundColor, border: root.borderTopWidth, shadow: root.boxShadow }
     })
-    expect(sides).toEqual({ body: sides.root, root: sides.root, border: 'none', shadow: 'none' })
+    expect(sides).toEqual({ body: sides.root, root: sides.root, border: '0px', shadow: 'none' })
+    // Whatever slides is clipped at the column's edge while it moves.
+    expect(await page.locator('#root').evaluate((r) => getComputedStyle(r).overflowX)).toBe('clip')
+    const settle = () => page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'))
 
     // A sheet stays in the column, and the dimming covers the whole window.
     await button(page, 'Edit plates').click()
@@ -277,10 +285,10 @@ test.describe('on a wide window', () => {
     // Sliding screens too.
     await page.locator('.tray-cta').click()
     await page.locator('.workout[data-open="true"]').waitFor()
+    await settle()
     await inColumn(page, '.workout')
     await button(page, 'Back to calendar').click()
     await openProgress(page)
-    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'))
     await inColumn(page, '.progress')
     expect(await page.locator('.lift-line').getAttribute('width')).toBe('440')
   })

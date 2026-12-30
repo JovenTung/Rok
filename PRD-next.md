@@ -320,7 +320,7 @@ Image: `delete-account`.
 
 ### Privacy
 
-Image: `privacy`. Use the words in the image.
+Image: `privacy`. Use the words in the image, with one change: the Supabase project is in Tokyo, so the page must say "Supabase stores your training in Tokyo", even though the image says Sydney.
 
 - [ ] It has its own address, `/privacy`, that opens without the app being set up.
 - [ ] Ask me for the contact email. Use today's date.
