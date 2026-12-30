@@ -1,11 +1,23 @@
+# Dependencies and build output
 node_modules
 dist
+dist-e2e
+.vercel
+
+# Test output
 test-results
 playwright-report
 e2e/.baseline
+
+# Secrets and local settings
+.env
+.env.*
+
 .DS_Store
-.vercel
+
 # Personal data: never commit
+# Strong exports and any other spreadsheet
 *.csv
-rok-backup*.json
-dist-e2e
+*.CSV
+# Rok backups, including renamed ones ("rok-backup-2026-12-29 (1).json", "Rok backup.json")
+*[Bb]ackup*.json
