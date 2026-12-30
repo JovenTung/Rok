@@ -16,6 +16,7 @@ import { LogTray, trayHeading } from '../tray/LogTray'
 import { hintSeen, markHintSeen, thisDevice, wantsInstallHint } from './install'
 import { InstallHint } from './InstallHint'
 import { canGoNext, goMonth, rollToday, type Nav } from './nav'
+import { useProgress } from './useProgress'
 import { useWorkout } from './useWorkout'
 import { applyTheme, nextThemeSetting, resolveTheme, systemIsDark } from './theme'
 
@@ -67,13 +68,19 @@ export function Home() {
   }, [])
 
   const workout = useWorkout(selected, !!store.days[selected]?.gym, (date) => setNav((n) => ({ ...n, selected: date, view: monthOf(date) })))
-  const away = !!workout.shown?.open
-  // Back from a workout: focus returns to the button that opened it.
+  const progress = useProgress()
+  const away = !!workout.shown?.open || !!progress.shown?.open
+  // Back from a workout or Progress: focus returns to the button that opened it, and
+  // Progress reads again if the workout changed anything.
   const wasAway = useRef(false)
+  const opener = useRef<string>('.tray-cta')
   useEffect(() => {
-    if (wasAway.current && !away) document.querySelector<HTMLElement>('.tray-cta')?.focus({ preventScroll: true })
+    if (wasAway.current && !away) {
+      document.querySelector<HTMLElement>(opener.current)?.focus({ preventScroll: true })
+      progress.refresh()
+    }
     wasAway.current = away
-  }, [away])
+  }, [away]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Taking the plate off a day with sets deletes them, so it asks first.
   const [ask, setAsk] = useState<ClearAsk | null>(null)
@@ -127,7 +134,14 @@ export function Home() {
       <Barbell plates={plates} month={`${view.y}-${view.m}`} />
       <div className="counts">
         <p className="text-[17px] font-medium">{countsLine(counts)}</p>
-        <button type="button" className="press flex h-11 items-center gap-2 px-2 text-[17px] font-semibold">
+        <button
+          type="button"
+          className="press progress-btn flex h-11 items-center gap-2 px-2 text-[17px] font-semibold"
+          onClick={() => {
+            opener.current = '.progress-btn'
+            progress.open()
+          }}
+        >
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M5 19v-5M12 19V9M19 19V5" />
           </svg>
@@ -144,7 +158,10 @@ export function Home() {
         onToggleBoulder={onToggleBoulder}
         onEditPlates={() => setEditing(true)}
         sets={setCounts[selected]}
-        onOpenWorkout={workout.open}
+        onOpenWorkout={() => {
+          opener.current = '.tray-cta'
+          workout.open()
+        }}
         pencilRef={pencil}
       />
     </div>
@@ -153,6 +170,9 @@ export function Home() {
     <InstallHint open={hint} onDone={endHint} />
     {workout.shown && workout.Screen && (
       <workout.Screen key={workout.shown.key} data={workout.shown.data} open={workout.shown.open} instant={workout.shown.instant} onBack={workout.back} />
+    )}
+    {progress.shown && progress.Screen && (
+      <progress.Screen key={progress.shown.key} data={progress.shown.data} open={progress.shown.open} store={store} onBack={progress.back} />
     )}
     {askedSplit && (
       <SplitChooser

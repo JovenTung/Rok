@@ -5,6 +5,7 @@
 @import './home.css';
 @import './plates.css';
 @import './workout.css';
+@import './progress.css';
 
 @layer base {
   html,
@@ -42,4 +43,32 @@
     outline-offset: 2px;
     border-radius: 16px;
   }
+}
+
+/* On a wide window the app is one centred column, 480 px wide, on the same flat background
+   (PRD-next Part 1). The column holds every fixed screen, sheet and tray, and clips them so
+   nothing shows beside it while it slides. */
+#root {
+  position: relative;
+  max-width: 480px;
+  height: 100vh;
+  height: 100dvh;
+  margin: 0 auto;
+  background-color: var(--bg);
+  contain: layout;
+  overflow: clip;
+}
+/* A sheet dims the whole window, not just the column: this dims what's beside it, in step
+   with the sheet's own veil. On a phone the column covers it. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-color: rgba(8, 12, 20, 0.5);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.4s;
+}
+html:has(.veil[data-open='true']) body::before {
+  opacity: 1;
 }

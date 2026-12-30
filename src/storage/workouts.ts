@@ -35,6 +35,8 @@ export interface WorkoutStore {
   bestBefore(exerciseId: string, date: DateKey): Promise<number | null>
   latestTop(ids: readonly string[]): Promise<Map<string, TopSet>>
   topSet(exerciseId: string, date: DateKey): Promise<TopSet | undefined>
+  /** Every top set from `date` on: what the progress screen charts. */
+  topSetsSince(date: DateKey): Promise<TopSet[]>
   /** The exercise with that name (ignoring case), or a new one. Shows at once; saved in the background. */
   createExercise(name: string, now: number): Exercise
   /** Renames everywhere. An empty name or one another exercise has is refused. */
@@ -44,6 +46,8 @@ export interface WorkoutStore {
   allWorkouts(): Promise<Workout[]>
   /** Replaces every exercise and workout, and rebuilds the top sets, in one transaction (restoring a backup). */
   replaceAll(exercises: readonly Exercise[], workouts: readonly Workout[]): Promise<void>
+  /** How many workout writes have started: changes whenever a set, a workout or a day's top sets might have. */
+  writes(): number
   /** Resolves once every write started so far has finished. */
   flushed(): Promise<void>
   close(): void
@@ -69,6 +73,7 @@ export async function openWorkoutStore(name = DB_NAME): Promise<WorkoutStore> {
 
   const cache = new Map((await db.getAll('exercises')).map((e) => [e.id, e]))
   const pending = new Set<Promise<unknown>>()
+  let writes = 0
   const track = <T>(p: Promise<T>): Promise<T> => {
     pending.add(p)
     const done = () => pending.delete(p)
@@ -93,6 +98,7 @@ export async function openWorkoutStore(name = DB_NAME): Promise<WorkoutStore> {
     load: async (date) => (await db.get('workouts', date)) ?? null,
 
     save(workout, plateId, changed) {
+      writes++
       const tx = db.transaction(['workouts', 'topSets', 'exercises'], 'readwrite', STRICT)
       void tx.objectStore('workouts').put(workout)
       const tops = tx.objectStore('topSets')
@@ -115,6 +121,7 @@ export async function openWorkoutStore(name = DB_NAME): Promise<WorkoutStore> {
     },
 
     remove(date) {
+      writes++
       return track(
         (async () => {
           const tx = db.transaction(['workouts', 'topSets'], 'readwrite', STRICT)
@@ -150,6 +157,8 @@ export async function openWorkoutStore(name = DB_NAME): Promise<WorkoutStore> {
 
     topSet: (exerciseId, date) => db.get('topSets', [exerciseId, date]),
 
+    topSetsSince: (date) => db.getAllFromIndex('topSets', 'date', IDBKeyRange.lowerBound(date)),
+
     createExercise(text, now) {
       const name = cleanName(text)
       return byName(name) ?? putExercise({ id: newId(now), name, types: [], area: null, step: 2.5, lastUsedAt: null })
@@ -174,7 +183,10 @@ export async function openWorkoutStore(name = DB_NAME): Promise<WorkoutStore> {
 
     allWorkouts: () => db.getAll('workouts'),
 
+    writes: () => writes,
+
     replaceAll(exercises, workouts) {
+      writes++
       const tx = db.transaction(['exercises', 'workouts', 'topSets'], 'readwrite', STRICT)
       const ex = tx.objectStore('exercises')
       const wo = tx.objectStore('workouts')

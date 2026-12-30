@@ -89,6 +89,27 @@ describe('workout store', () => {
     expect(top.has('squat')).toBe(false)
   })
 
+  it('reads every top set from a day on, for the progress screen', async () => {
+    const s = await openWorkoutStore()
+    await s.save(workout('2025-12-31', { squat: [set(80, 5)] }), 'lower', ['squat'])
+    await s.save(workout('2026-01-01', { squat: [set(85, 5)], 'bench-press': [set(60, 8), set(62.5, 6)] }), 'upper', ['squat', 'bench-press'])
+    await s.save(workout('2026-06-30', { squat: [set(90, 3)] }), 'lower', ['squat'])
+    const tops = await s.topSetsSince('2026-01-01')
+    expect(tops.map((t) => `${t.date} ${t.exerciseId} ${t.kg}`).sort()).toEqual(['2026-01-01 bench-press 62.5', '2026-01-01 squat 85', '2026-06-30 squat 90'])
+  })
+
+  it('counts its writes, so a reader knows when to read again', async () => {
+    const s = await openWorkoutStore()
+    const start = s.writes()
+    await s.save(workout('2026-12-01', { squat: [set(80, 5)] }), 'lower', ['squat'])
+    expect(s.writes()).toBe(start + 1)
+    // Editing a set's weight leaves the set counts alone, but still counts as a write.
+    await s.save(workout('2026-12-01', { squat: [set(85, 5)] }), 'lower', ['squat'])
+    await s.remove('2026-12-01')
+    await s.replaceAll(s.exercises(), [])
+    expect(s.writes()).toBe(start + 4)
+  })
+
   it('creates exercises once by name, and refuses empty or duplicate renames', async () => {
     const s = await openWorkoutStore()
     expect(s.createExercise('bench PRESS', 1).id).toBe('bench-press')
