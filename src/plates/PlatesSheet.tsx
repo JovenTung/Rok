@@ -4,7 +4,6 @@ import { COLOUR_ORDER, MAX_NAME, MAX_PLATES, SPLITS, activePlates, currentSplit 
 import { repository } from '../storage/repository'
 import type { DayStore, PlateColour, SessionType } from '../storage/types'
 import { FlatPlate } from '../tray/Plate'
-import { BackupRow } from './BackupRow'
 
 const COLOUR_NAME: Record<PlateColour, string> = { blue: 'Blue', red: 'Red', yellow: 'Yellow', purple: 'Purple', pink: 'Pink' }
 const UNDO_MS = 5000
@@ -82,7 +81,7 @@ export function PlatesSheet({ open, store, onClose }: Props) {
         }}
       >
         <div className="sheet-head">
-          <h2 id="plates-title" className="font-head text-[24px] leading-[1.3] font-bold tracking-[-0.01em]">
+          <h2 id="plates-title" className="sheet-title">
             Your plates
           </h2>
           <button type="button" className="press sheet-done" onClick={close}>
@@ -196,7 +195,6 @@ export function PlatesSheet({ open, store, onClose }: Props) {
             </button>
           </div>
         </div>
-        <BackupRow open={open} />
       </div>
     </>
   )

@@ -45,6 +45,20 @@ const EVERY_MOMENT = [
   '.pick-row', // pick one
   '.dock-log', // set spins in, dashed plate shifts along
   '[aria-label="Back to calendar"]', // workout slides away
+  'wait:700',
+  '.profile-btn', // profile slides in
+  'wait:700',
+  '.profile-row:nth-child(2)', // Exercises slides over it
+  'wait:700',
+  '.ex-row', // one exercise
+  'wait:700',
+  '.exercise [aria-label="Edit exercise"]', // edit sheet
+  'wait:700',
+  '.sheet[data-open="true"] .sheet-done',
+  'wait:700',
+  '.exercise [aria-label="Back to exercises"]', // and back down the stack
+  '.exercises [aria-label="Back to profile"]',
+  '.profile [aria-label="Back to calendar"]',
 ]
 
 test('every moment moves transform and opacity only', async ({ page }) => {
@@ -94,9 +108,14 @@ test.describe('with Reduce Motion', () => {
         await frame()
         if (document.getAnimations().some((a) => a.playState === 'running')) out.push(sel)
       }
-      document.querySelector<HTMLElement>('[aria-label="Switch between light and dark"]')!.click()
+      document.querySelector<HTMLElement>('.profile-btn')!.click()
+      for (let i = 0; i < 60 && !document.querySelector('.profile .segment'); i++) await frame()
+      const dark = [...document.querySelectorAll<HTMLElement>('.profile .segment')].find((b) => b.textContent === 'Dark')!
+      dark.click()
       await frame()
       if (document.getAnimations().some((a) => a.playState === 'running')) out.push('theme')
+      history.back()
+      await new Promise((r) => setTimeout(r, 100))
       return out
     }, EVERY_MOMENT)
     expect(moving).toEqual([])

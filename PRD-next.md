@@ -31,7 +31,7 @@ This replaces `PRD-plates.md`, `PRD-sync.md` and `PRD-front.md`. If those files 
 | Profile | Person icon on the calendar | `profile`, `profile-dark`, `profile-no-account` | 4 |
 | Exercises | Profile | `exercises` | 4 |
 | One exercise | Exercises | `exercise`, `exercise-edit` | 4 |
-| Import from Strong | Profile | Built in Prompt 5. Keep it, and move its button here. | 4 |
+| Import from Strong | Profile | None. It was never built, so it's built in Part 4 from F7 in `PRD.md` and the matching rules in Part 2, in the style of the Backup sheet. | 4 |
 | Backup and sign-in | Profile | `backup-signed-out`, `backup-code`, `backup-signed-in`, and dark | 4 and 6 |
 | Delete account | Profile | `delete-account` | 4 and 6 |
 | Privacy | Profile, sign-in, or `/privacy` | `privacy` | 4 |

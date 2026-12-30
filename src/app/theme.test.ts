@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nextThemeSetting, resolveTheme } from './theme'
+import { resolveTheme } from './theme'
 
 describe('resolveTheme', () => {
   it.each([
@@ -14,15 +14,3 @@ describe('resolveTheme', () => {
   })
 })
 
-describe('nextThemeSetting', () => {
-  it('flips against a light phone', () => {
-    expect(nextThemeSetting('system', false)).toBe('dark')
-    expect(nextThemeSetting('dark', false)).toBe('system')
-    expect(nextThemeSetting('light', false)).toBe('dark')
-  })
-  it('flips against a dark phone', () => {
-    expect(nextThemeSetting('system', true)).toBe('light')
-    expect(nextThemeSetting('light', true)).toBe('system')
-    expect(nextThemeSetting('dark', true)).toBe('light')
-  })
-})

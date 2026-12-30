@@ -1,0 +1,210 @@
+/* Exercises and one exercise (PRD-next Part 4). Sizes from design/prototype-source.html
+   lines 226–236 and 258–266. Loaded with these screens, not on first open. */
+
+.ex-search {
+  flex: none;
+  margin: 12px 20px 0;
+  height: 52px;
+  padding: 0 18px;
+  border-radius: 26px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background-color: var(--tray);
+}
+.ex-search:has(input:focus-visible) {
+  outline: 3px solid var(--focus);
+}
+.ex-search input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 17px;
+  color: inherit;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.ex-search input::placeholder {
+  color: var(--mut);
+}
+.ex-search input:focus,
+.ex-search input:focus-visible {
+  outline: none;
+}
+.ex-search input::-webkit-search-cancel-button {
+  display: none;
+}
+.ex-panel {
+  flex: 1 0 auto;
+  margin-top: 20px;
+  padding: 10px 20px max(12px, env(safe-area-inset-bottom));
+  border-radius: 32px 32px 0 0;
+  background-color: var(--tray);
+}
+.ex-row {
+  width: 100%;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+}
+.ex-row-name {
+  min-width: 0;
+  font-weight: 600;
+  font-size: 17px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ex-row-top {
+  flex: none;
+  font-size: 16px;
+  color: var(--mut);
+  font-variant-numeric: tabular-nums;
+}
+.ex-undo {
+  position: fixed;
+  z-index: 11;
+}
+
+/* One exercise */
+.exercise .screen-header {
+  padding-right: 12px;
+}
+.ex-head {
+  flex: none;
+  margin: 10px 12px 0 20px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+.ex-label {
+  margin: 0;
+  font-size: 16px;
+  color: var(--mut);
+}
+.ex-best {
+  margin: 0;
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 38px;
+  line-height: 46px;
+  letter-spacing: -0.02em;
+}
+.ex-best-none {
+  font-size: 24px;
+}
+.ex-chart {
+  height: 44px;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 17px;
+}
+.ex-sessions {
+  flex: 1 0 auto;
+  margin-top: 28px;
+  padding: 18px 20px max(12px, env(safe-area-inset-bottom));
+  border-radius: 32px 32px 0 0;
+  background-color: var(--tray);
+}
+.ex-sessions h2 {
+  margin: 0;
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 18px;
+  letter-spacing: -0.01em;
+}
+.ex-empty {
+  margin: 10px 0 0;
+  font-size: 16px;
+  color: var(--mut);
+}
+.ex-session {
+  width: 100%;
+  padding: 14px 0 6px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+}
+.ex-session-day {
+  flex: none;
+  padding-top: 13px;
+  font-weight: 600;
+  font-size: 17px;
+}
+.ex-session-sets {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.ex-set {
+  width: 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.ex-disc {
+  position: relative;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background-color: var(--rim);
+  box-shadow: var(--edge);
+}
+.ex-hub {
+  position: absolute;
+  inset: 7px;
+  border-radius: 50%;
+  background-color: var(--hub);
+}
+.ex-reps {
+  position: relative;
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 17px;
+  color: var(--on);
+}
+.ex-end {
+  height: 1px;
+}
+
+/* Edit exercise */
+.ex-name {
+  margin-top: 10px;
+}
+.ex-sub {
+  margin: 20px 0 0;
+}
+.ex-chips {
+  margin-top: 8px;
+}
+.ex-chip {
+  padding: 0 17px;
+}
+.ex-delete {
+  margin-top: 18px;
+  height: 44px;
+  font-weight: 600;
+  font-size: 17px;
+}
+.ex-delete-note {
+  margin: 0;
+  font-size: 16px;
+  color: var(--mut);
+}

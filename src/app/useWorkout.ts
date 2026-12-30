@@ -110,12 +110,14 @@ export function useWorkout(selected: DateKey, prepareNow: boolean, onReopen: (da
     return () => clearTimeout(t)
   })
 
-  const open = () => {
+  const open = () => openDate(selected)
+
+  /** Opens a day's workout, the selected one or (from an exercise's sessions) any other. */
+  const openDate = (date: DateKey) => {
     if (isOpen.current) return
-    const now = mod?.preparedNow(selected)
+    const now = mod?.preparedNow(date)
     if (now) return show(now, false)
     // Not ready yet (the app has only just started, or the day just changed).
-    const date = selected
     waiting.current = date
     load()
       .then((m) => m.prepare(date))
@@ -135,5 +137,5 @@ export function useWorkout(selected: DateKey, prepareNow: boolean, onReopen: (da
   }
 
   const Screen = mod?.WorkoutScreen ?? null
-  return { shown, Screen, open, back }
+  return { shown, Screen, open, openDate, back }
 }

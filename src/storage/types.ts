@@ -24,7 +24,8 @@ export interface DayStore {
   version: 2
   types: SessionType[] // the order here is the order in the tray
   days: Record<DateKey, DayLog>
-  settings: { theme: ThemeSetting; splitChosen: boolean }
+  /** `name` is the optional name on the profile. */
+  settings: { theme: ThemeSetting; splitChosen: boolean; name?: string }
 }
 
 // IndexedDB (PRD §6). The workout has no session type: that lives on the day.
@@ -35,6 +36,8 @@ export interface Exercise {
   area: Area | null // chart colour and suggestions; null when the user created it
   step: number // kilograms per tap, 2.5 by default
   lastUsedAt: number | null
+  /** Hidden from lists and suggestions; sets already logged stay in their workouts. */
+  deleted?: true
 }
 export interface SetEntry {
   id: string

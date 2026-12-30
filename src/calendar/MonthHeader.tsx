@@ -6,7 +6,7 @@ interface Props {
   canNext: boolean
   onPrev: () => void
   onNext: () => void
-  onFlipTheme: () => void
+  onProfile: () => void
 }
 
 function Icon({ children }: { children: ReactNode }) {
@@ -17,7 +17,7 @@ function Icon({ children }: { children: ReactNode }) {
   )
 }
 
-export function MonthHeader({ view, canNext, onPrev, onNext, onFlipTheme }: Props) {
+export function MonthHeader({ view, canNext, onPrev, onNext, onProfile }: Props) {
   return (
     <header className="home-header">
       <h1 className="font-display text-[29px] leading-[44px] font-normal">{MONTHS[view.m]}</h1>
@@ -32,11 +32,10 @@ export function MonthHeader({ view, canNext, onPrev, onNext, onFlipTheme }: Prop
             <path d="M9 5l7 7-7 7" />
           </Icon>
         </button>
-        <button type="button" className="press icon-btn" aria-label="Switch between light and dark" onClick={onFlipTheme}>
-          <svg className="theme-icon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="12" r="8.4" fill="none" stroke="currentColor" strokeWidth="2.2" />
-            <path d="M12 3.6a8.4 8.4 0 0 1 0 16.8z" fill="currentColor" />
-          </svg>
+        <button type="button" className="press icon-btn profile-btn" aria-label="Profile" onClick={onProfile}>
+          <Icon>
+            <path d="M12 11.5a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5c.9-3.7 3.9-5.6 7.5-5.6s6.6 1.9 7.5 5.6" />
+          </Icon>
         </button>
       </div>
     </header>

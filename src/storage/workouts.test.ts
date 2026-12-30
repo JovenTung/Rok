@@ -162,4 +162,113 @@ describe('workout store', () => {
     expect(again.exercise('xhack')?.name).toBe('Hack squat')
     expect(again.exercises()).toHaveLength(2)
   })
+
+  it('edits how much the weight moves and what an exercise trains', async () => {
+    const s = await openWorkoutStore()
+    expect(s.updateExercise('bench-press', { step: 5 })).toMatchObject({ step: 5, area: 'push' })
+    expect(s.updateExercise('bench-press', { area: null })).toMatchObject({ step: 5, area: null })
+    await s.flushed()
+    expect((await openWorkoutStore()).exercise('bench-press')).toMatchObject({ step: 5, area: null })
+  })
+
+  it('deleting hides an exercise and keeps its sets; Undo or making it again brings it back', async () => {
+    const s = await openWorkoutStore()
+    await s.save(workout('2026-12-01', { 'face-pull': [set(20, 15)] }), 'upper', ['face-pull'])
+    s.deleteExercise('face-pull')
+    expect(s.exercise('face-pull')?.deleted).toBe(true)
+    expect((await s.load('2026-12-01'))?.items[0].sets).toHaveLength(1)
+    expect(await s.topSet('face-pull', '2026-12-01')).toMatchObject({ kg: 20 })
+    s.restoreExercise('face-pull')
+    expect(s.exercise('face-pull')?.deleted).toBeUndefined()
+    s.deleteExercise('face-pull')
+    expect(s.createExercise('face pull', 2)).toMatchObject({ id: 'face-pull' })
+    expect(s.exercise('face-pull')?.deleted).toBeUndefined()
+    await s.flushed()
+    expect((await openWorkoutStore()).exercise('face-pull')?.deleted).toBeUndefined()
+  })
+
+  it('a deleted name is still taken, so renaming to it is refused and offered as a combine instead', async () => {
+    const s = await openWorkoutStore()
+    s.deleteExercise('squat')
+    const hack = s.createExercise('Hack squat', 1)
+    expect(s.renameExercise(hack.id, 'Squat').name).toBe('Hack squat')
+    expect(s.named('SQUAT')?.id).toBe('squat')
+    expect(s.named('Hack squat ')?.id).toBe(hack.id)
+    expect(s.named('Nope')).toBeUndefined()
+  })
+
+  it("combines two exercises: every session moves to the one kept, days with both merge, and top sets follow", async () => {
+    const s = await openWorkoutStore()
+    const mine = s.createExercise('Flat bench', 1)
+    await s.save(workout('2026-12-01', { [mine.id]: [set(60, 8, 10)], squat: [set(80, 5)] }), 'push', [mine.id, 'squat'])
+    await s.save(workout('2026-12-02', { 'bench-press': [set(62.5, 5, 20)], [mine.id]: [set(65, 3, 15)] }), 'upper', ['bench-press', mine.id])
+    await s.save(workout('2026-12-03', { 'bench-press': [set(50, 10, 30)] }), 'upper', ['bench-press'])
+    const writes = s.writes()
+
+    const dates = await s.combineExercises(mine.id, 'bench-press')
+    expect(dates.sort()).toEqual(['2026-12-01', '2026-12-02'])
+    expect(s.writes()).toBe(writes + 1)
+    expect((await s.load('2026-12-01'))?.items.map((i) => i.exerciseId)).toEqual(['bench-press', 'squat'])
+    const both = await s.load('2026-12-02')
+    expect(both?.items).toHaveLength(1)
+    expect(both?.items[0].sets.map((x) => x.kg)).toEqual([65, 62.5])
+    expect(await s.topSet('bench-press', '2026-12-01')).toMatchObject({ kg: 60, reps: 8 })
+    expect(await s.topSet('bench-press', '2026-12-02')).toMatchObject({ kg: 65, reps: 3 })
+    expect(await s.topSet(mine.id, '2026-12-01')).toBeUndefined()
+    expect(s.exercise(mine.id)?.deleted).toBe(true)
+    expect(s.exercise('bench-press')).toMatchObject({ types: ['push', 'upper'], lastUsedAt: 30 })
+    expect(s.exercise('bench-press')?.deleted).toBeUndefined()
+  })
+
+  it("lists an exercise's sessions newest first, a page at a time, and finds its heaviest set", async () => {
+    const s = await openWorkoutStore()
+    for (let d = 1; d <= 25; d++) {
+      const date = `2026-11-${String(d).padStart(2, '0')}`
+      await s.save(workout(date, { 'bench-press': [set(40 + d, 8), set(40 + d, 7)] }), 'upper', ['bench-press'])
+    }
+    await s.save(workout('2026-12-01', { 'bench-press': [set(65, 8)] }), 'upper', ['bench-press'])
+    await s.save(workout('2026-12-02', { 'bench-press': [set(65, 6)] }), 'upper', ['bench-press'])
+    await s.save(workout('2026-12-03', { squat: [set(90, 5)] }), 'lower', ['squat'])
+
+    const first = await s.sessionsOf('bench-press', null, 20)
+    expect(first).toHaveLength(20)
+    expect(first[0]).toMatchObject({ date: '2026-12-02', sets: [{ kg: 65, reps: 6 }] })
+    expect(first[19].date).toBe('2026-11-08')
+    const rest = await s.sessionsOf('bench-press', first[19].date, 20)
+    expect(rest.map((x) => x.date)).toEqual(['2026-11-07', '2026-11-06', '2026-11-05', '2026-11-04', '2026-11-03', '2026-11-02', '2026-11-01'])
+    expect(await s.sessionsOf('deadlift', null, 20)).toEqual([])
+
+    // Heaviest weight, then most reps, then the latest day.
+    expect(await s.bestOf('bench-press')).toMatchObject({ date: '2026-12-01', kg: 65, reps: 8 })
+    await s.save(workout('2026-12-04', { 'bench-press': [set(65, 8)] }), 'upper', ['bench-press'])
+    expect(await s.bestOf('bench-press')).toMatchObject({ date: '2026-12-04' })
+    expect(await s.bestOf('deadlift')).toBeNull()
+  })
+
+  it('writes an import: its exercises, its workouts over earlier ones on those days, and fresh top sets', async () => {
+    const s = await openWorkoutStore()
+    await s.save(workout('2026-03-02', { squat: [set(200, 1)] }), 'upper', ['squat'])
+    const mine = { id: 'xi1', name: 'Bench Press (Barbell)', types: ['upper'], area: null, step: 2.5, lastUsedAt: 50 }
+    const writes = s.writes()
+    await s.importWorkouts([workout('2026-03-02', { xi1: [set(40, 8), set(42.5, 8)] }), workout('2026-03-04', { squat: [set(50, 5)] })], [mine])
+    expect(s.writes()).toBe(writes + 1)
+    expect(s.exercise('xi1')).toEqual(mine)
+    expect((await s.load('2026-03-02'))?.items.map((i) => i.exerciseId)).toEqual(['xi1'])
+    expect(await s.topSet('squat', '2026-03-02')).toBeUndefined()
+    expect(await s.topSet('xi1', '2026-03-02')).toMatchObject({ kg: 42.5 })
+    expect(await s.topSet('squat', '2026-03-04')).toMatchObject({ kg: 50 })
+    expect((await openWorkoutStore()).exercise('xi1')?.name).toBe('Bench Press (Barbell)')
+  })
+
+  it('clears every workout and goes back to the built-in exercises', async () => {
+    const s = await openWorkoutStore()
+    s.createExercise('Hack squat', 1)
+    s.updateExercise('bench-press', { step: 5 })
+    await s.save(workout('2026-12-01', { 'bench-press': [set(60, 8)] }), 'upper', ['bench-press'])
+    await s.clearAll()
+    expect(await s.allWorkouts()).toEqual([])
+    expect(await s.topSetsSince('2000-01-01')).toEqual([])
+    expect(s.exercises()).toHaveLength(42)
+    expect(s.exercise('bench-press')).toMatchObject({ step: 2.5, types: [], lastUsedAt: null })
+  })
 })

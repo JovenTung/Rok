@@ -6,6 +6,7 @@
 @import './plates.css';
 @import './workout.css';
 @import './progress.css';
+@import './screens.css';
 
 @layer base {
   html,

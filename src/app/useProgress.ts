@@ -26,6 +26,8 @@ export interface ProgressShown {
   key: number
   data: Data
   open: boolean
+  /** The lift it opens on, when opened from an exercise. */
+  initial?: string
 }
 
 export function useProgress() {
@@ -34,11 +36,11 @@ export function useProgress() {
   const opened = useRef(0)
   const waiting = useRef(false)
 
-  const show = useCallback((data: Data) => {
+  const show = useCallback((data: Data, initial?: string) => {
     if (isOpen.current) return
     isOpen.current = true
     if (!atEntry()) history.pushState({ rok: ENTRY }, '')
-    setShown({ key: ++opened.current, data, open: true })
+    setShown({ key: ++opened.current, data, open: true, initial })
   }, [])
 
   const close = useCallback(() => {
@@ -70,17 +72,17 @@ export function useProgress() {
     if (mod && !mod.preparedNow()) mod.prepare().catch(warn('get Progress ready'))
   }, [])
 
-  const open = () => {
+  const open = (initial?: string) => {
     if (isOpen.current) return
     const now = mod?.preparedNow()
-    if (now) return show(now)
+    if (now) return show(now, initial)
     waiting.current = true
     load()
       .then((m) => m.prepare())
       .then((data) => {
         if (!waiting.current) return
         waiting.current = false
-        show(data)
+        show(data, initial)
       }, warn('open Progress'))
   }
 

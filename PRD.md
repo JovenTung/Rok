@@ -315,7 +315,8 @@ Rules:
 | Opening from the Home Screen to usable | under 1 second on a mid-range phone |
 | Tap to visible change | under 100 ms |
 | Opening a workout or Progress | under 100 ms, with no spinner |
-| JavaScript on first load, gzipped | under 100 KB in total |
+| JavaScript needed to open the calendar, gzipped | under 100 KB |
+| All JavaScript together, gzipped | under 200 KB |
 | Animation | 60 fps when logging days and sets |
 | Lighthouse performance, mobile | 95 or higher |
 
@@ -323,6 +324,9 @@ How to get there:
 - Precache the whole app with the service worker, so opening it never waits for the network.
 - Read the days synchronously before the first render. Load the workout for the selected day in the background, so it's ready before it's tapped.
 - Load the workout and progress code right after the home screen has painted.
+- Load Profile, Exercises, the exercise page, Delete, Privacy, Strong import, the front page and sync only when they're opened. The service worker caches them in the background after the calendar appears, so they open quickly and work offline.
+- Keep the crash screen in the first load, because it has to work when other files fail.
+- `npm run size` reports both numbers. Report them after each part.
 - Keep a small summary of the heaviest set per exercise per day, updated as sets are logged. The progress screen reads that, never every set ever logged.
 - Self-host fonts as subset WOFF2 files. Preload Bungee and Space Grotesk. Don't call Google Fonts at runtime.
 - Draw everything with CSS and inline SVG. No image files except the app icons.
@@ -341,7 +345,7 @@ How to get there:
 | Tests | Vitest, Playwright | Unit tests for rules, one end-to-end run |
 | Hosting | Vercel | Static deploy |
 
-Check current stable versions when installing. Don't pin from memory. If the JavaScript budget is missed, switch React for Preact through its compatibility layer before cutting features.
+Check current stable versions when installing. Don't pin from memory. Keep React. If the first load goes over 100 KB, stop and ask before switching to Preact.
 
 ### Data
 

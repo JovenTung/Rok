@@ -44,6 +44,8 @@ interface Props {
   /** Shown without sliding in: the app was reopened onto a workout. */
   instant: boolean
   onBack: () => void
+  /** Opened from an exercise's sessions, Back goes there. */
+  backLabel?: string
 }
 
 /**
@@ -51,7 +53,7 @@ interface Props {
  * IndexedDB straight away, so leaving, locking the phone or the app being killed
  * loses nothing. The workout keeps the date it was opened on, even past midnight.
  */
-export function WorkoutScreen({ data, open, instant, onBack }: Props) {
+export function WorkoutScreen({ data, open, instant, onBack, backLabel = 'Back to calendar' }: Props) {
   const repo = repository()
   const store = workoutStore()
   const days = useSyncExternalStore(repo.subscribe, repo.getDays)
@@ -248,7 +250,7 @@ export function WorkoutScreen({ data, open, instant, onBack }: Props) {
     <div ref={root} tabIndex={-1} className="workout" data-open={open} data-colour={plate?.colour ?? 'grey'} inert={!open} aria-hidden={!open}>
       <div className="workout-main" inert={busy}>
         <header className="workout-header">
-          <button type="button" className="press icon-btn" aria-label="Back to calendar" onClick={onBack}>
+          <button type="button" className="press icon-btn" aria-label={backLabel} onClick={onBack}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M15 5l-7 7 7 7" />
             </svg>

@@ -199,6 +199,14 @@ describe('sets and workouts', () => {
     expect((await repo.loadWorkout(K))?.items[0].sets).toHaveLength(3)
   })
 
+  it('saving sets on an imported day marks the day as logged by hand', async () => {
+    const { repo } = setup()
+    repo.replaceDays({ ...repo.getDays(), days: { [K]: { gym: 'upper', boulder: true, source: 'strong', updatedAt: 5 } } })
+    await repo.saveWorkout(w({ a: 3 }), 'upper', ['a'])
+    expect(repo.getDays().days[K]).toMatchObject({ gym: 'upper', boulder: true, source: 'manual' })
+    expect(repo.getDays().days[K].updatedAt).toBeGreaterThan(5)
+  })
+
   it('removing a workout removes its count', async () => {
     const { repo } = setup()
     await repo.saveWorkout(w({ a: 3 }), 'upper', ['a'])
@@ -237,5 +245,55 @@ describe('sets and workouts', () => {
     expect(repo.openOnLaunch(now + 3.1 * 3600_000)).toBeNull()
     repo.clearOpen()
     expect(repo.openOnLaunch(now)).toBeNull()
+  })
+
+  it('keeps the name from the profile, up to 24 characters, and forgets it when emptied', () => {
+    const { repo, storage, runFrame } = setup()
+    repo.setName('Joven')
+    expect(repo.getDays().settings.name).toBe('Joven')
+    repo.setName('x'.repeat(30))
+    expect(repo.getDays().settings.name).toHaveLength(24)
+    runFrame()
+    expect(JSON.parse(storage.getItem(STORE_KEY)!).settings.name).toHaveLength(24)
+    repo.setName('   ')
+    expect(repo.getDays().settings).not.toHaveProperty('name')
+  })
+
+  it('writes an import in one go: its days, workouts and counts, leaving other days alone', async () => {
+    const { repo, storage } = setup()
+    repo.tapGym('2026-12-01', 'lower')
+    const plan = {
+      days: { [K]: { gym: 'upper', boulder: false, source: 'strong' as const, updatedAt: 7 } },
+      workouts: [w({ xa: 3, squat: 1 })],
+      exercises: [{ id: 'xa', name: 'Bench Press (Barbell)', types: ['upper'], area: null, step: 2.5, lastUsedAt: 1 }],
+    }
+    await repo.importStrong(plan)
+    expect(repo.getDays().days[K]).toEqual(plan.days[K])
+    expect(repo.getDays().days['2026-12-01'].gym).toBe('lower')
+    expect(JSON.parse(storage.getItem(STORE_KEY)!).days[K].source).toBe('strong')
+    expect(repo.getSetCounts()[K]).toEqual([2, 4])
+    expect((await repo.workouts()).exercise('xa')?.name).toBe('Bench Press (Barbell)')
+    expect((await repo.loadWorkout(K))?.items).toHaveLength(2)
+  })
+
+  it('deleting my training clears every day, workout, count, name and old copy, and keeps the theme', async () => {
+    const { repo, storage } = setup()
+    storage.setItem('rok.days.v1', '{"version":1}')
+    storage.setItem('rok.days.broken', '{nope')
+    repo.tapGym(K, 'upper')
+    repo.setThemeSetting('dark')
+    repo.setName('Joven')
+    repo.markOpen(K, 1)
+    await repo.saveWorkout(w({ a: 3 }), 'upper', ['a'])
+    ;(await repo.workouts()).createExercise('Hack squat', 1)
+    await repo.wipe()
+    expect(repo.getDays()).toEqual({ version: 2, types: repo.getDays().types, days: {}, settings: { theme: 'dark', splitChosen: false } })
+    expect(JSON.parse(storage.getItem(STORE_KEY)!).days).toEqual({})
+    expect(repo.getSetCounts()).toEqual({})
+    expect(storage.getItem('rok.days.v1')).toBeNull()
+    expect(storage.getItem('rok.days.broken')).toBeNull()
+    expect(repo.openOnLaunch(2)).toBeNull()
+    expect(await repo.loadWorkout(K)).toBeNull()
+    expect((await repo.workouts()).exercises()).toHaveLength(42)
   })
 })

@@ -56,6 +56,11 @@ describe('suggestions', () => {
     expect(names(suggestions(all, upper, new Set(), '  squat '))).toEqual(['squat'])
     expect(names(suggestions(all, upper, new Set(), 'hack  squat'))).toEqual(['+Hack squat'])
   })
+  it('leaves out deleted exercises, and offers their name as a new one, which brings them back', () => {
+    const gone = [...all.slice(0, 3), { ...all[3], deleted: true as const }]
+    expect(names(suggestions(gone, null, new Set(), 'squat'))).toEqual(['+Squat'])
+    expect(names(suggestions(gone, { id: 'p1', areas: [] }, new Set(), ''))).not.toContain('squat')
+  })
   it('does not offer to create a name already in the workout', () => {
     expect(names(suggestions(all, upper, new Set(['squat']), 'Squat'))).toEqual([])
   })

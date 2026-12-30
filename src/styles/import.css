@@ -1,0 +1,43 @@
+/* Import from Strong. Uses the Backup sheet's text, chips and note (plates.css). */
+
+.imp-notes {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 16px;
+  line-height: 22px;
+  color: var(--mut);
+}
+.imp-group {
+  margin-top: 12px;
+}
+.imp-name {
+  margin: 0;
+  font-weight: 600;
+  font-size: 17px;
+}
+.imp-count {
+  margin-left: 4px;
+  font-weight: 400;
+  color: var(--mut);
+  font-variant-numeric: tabular-nums;
+}
+.imp-chips {
+  margin-top: 8px;
+}
+.imp-go {
+  margin-top: 24px;
+  width: 100%;
+  height: 54px;
+  border-radius: 27px;
+  background-color: var(--ink);
+  color: var(--tray);
+  font-weight: 600;
+  font-size: 17px;
+}
+.imp-go:disabled {
+  opacity: 0.45;
+}
+.chip:disabled {
+  opacity: 0.45;
+}

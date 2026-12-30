@@ -4,9 +4,12 @@ import type { Repository } from '../storage/repository'
 // whole app. A new version downloads in the background and waits; it's switched to when
 // the app comes back to the front with no workout open, never in the middle of one.
 
-/** Switch to a waiting new version now? Only on coming back to the front, never mid-workout. */
-export function updateNow(s: { visible: boolean; waiting: boolean; controlled: boolean; workoutOpen: boolean }): boolean {
-  return s.visible && s.waiting && s.controlled && !s.workoutOpen
+/**
+ * Switch to a waiting new version now? Only on coming back to the front with the calendar
+ * showing: never mid-workout, and never over another screen such as an import.
+ */
+export function updateNow(s: { visible: boolean; waiting: boolean; controlled: boolean; workoutOpen: boolean; screenOpen: boolean }): boolean {
+  return s.visible && s.waiting && s.controlled && !s.workoutOpen && !s.screenOpen
 }
 
 export function startOffline(repo: Repository): void {
@@ -25,6 +28,8 @@ export function startOffline(repo: Repository): void {
             waiting: !!waiting,
             controlled: !!navigator.serviceWorker.controller,
             workoutOpen: repo.openOnLaunch(Date.now()) !== null,
+            // Every screen over the calendar (workout, Progress, profile and the rest) has a history entry.
+            screenOpen: !!(history.state as { rok?: unknown } | null)?.rok,
           }
           if (waiting && updateNow(now)) {
             navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true })

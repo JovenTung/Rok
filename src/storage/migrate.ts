@@ -9,6 +9,8 @@ import type { Area, DayStore, PlateColour, SessionType, ThemeSetting } from './t
 export const V1_COPY_KEY = 'rok.days.v1'
 
 const THEMES: ThemeSetting[] = ['system', 'light', 'dark']
+/** The profile name: optional, up to 24 characters. */
+export const MAX_PERSON_NAME = 24
 
 const isRecord = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x)
 
@@ -50,5 +52,6 @@ export function toV2(x: unknown): DayStore | null {
   const logged = Object.keys(days).length > 0
   if (x.version === 1) return { version: 2, types: defaultTypes(), days, settings: { theme, splitChosen: logged } }
   const splitChosen = typeof settings.splitChosen === 'boolean' ? settings.splitChosen : logged
-  return { version: 2, types: plates(x.types), days, settings: { theme, splitChosen } }
+  const name = typeof settings.name === 'string' ? settings.name.trim().slice(0, MAX_PERSON_NAME) : ''
+  return { version: 2, types: plates(x.types), days, settings: name ? { theme, splitChosen, name } : { theme, splitChosen } }
 }
