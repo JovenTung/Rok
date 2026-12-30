@@ -67,6 +67,46 @@ describe('reading the CSV', () => {
     expect(file.leftOut).toBe(1)
   })
 
+  // Strong writes a workout left open for 1,000 hours or more as 1,024h 5m, without quotes,
+  // so those rows have one field too many. Made-up rows in the export's own shape.
+  const PLAIN_HEAD = 'Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps,Distance,Seconds,RPE'
+  it('reads a row whose duration has an unquoted thousands comma', () => {
+    const file = readStrong(
+      [
+        PLAIN_HEAD,
+        '2026-03-02 18:00:00,"Push",1,024h 5m,"Bench Press (Barbell)",1,40.0,8.0,0,0.0,',
+        '2026-03-02 18:00:00,"Push",1,024h 5m,"Bench Press (Barbell)",2,42.5,6.0,0,0.0,',
+        '2026-03-04 18:30:00,"Legs",45m,"Squat (Barbell)",1,50.0,5.0,0,0.0,',
+        '2026-03-06 18:30:00,"Pull",12,345,678h 1m,"Pull Up",1,0,8.0,0,0.0,',
+      ].join('\n'),
+    )!
+    expect(file.sessions.map((s) => [s.date, s.workout])).toEqual([
+      ['2026-03-02', 'Push'],
+      ['2026-03-04', 'Legs'],
+      ['2026-03-06', 'Pull'],
+    ])
+    expect(file.sessions[0].exercises).toEqual([
+      expect.objectContaining({ name: 'Bench Press (Barbell)', sets: [expect.objectContaining({ kg: 40, reps: 8 }), expect.objectContaining({ kg: 42.5, reps: 6 })] }),
+    ])
+    expect(file.sessions[2].exercises[0]).toMatchObject({ name: 'Pull Up', sets: [{ kg: 0, reps: 8 }] })
+    expect(file.leftOut).toBe(0)
+  })
+
+  it('counts warm-up sets apart from the ones it can’t import, and ignores rest timers', () => {
+    const file = readStrong(
+      [
+        PLAIN_HEAD,
+        '2026-03-04 18:30:00,"Legs",45m,"Squat (Barbell)",W,20.0,10.0,0,0.0,',
+        '2026-03-04 18:30:00,"Legs",45m,"Squat (Barbell)",1,50.0,5.0,0,0.0,',
+        '2026-03-04 18:30:00,"Legs",45m,"Squat (Barbell)",Rest Timer,,,,90,',
+        '2026-03-04 18:30:00,"Legs",45m,"Deadhang",1,0,0.0,0,60.0,',
+      ].join('\n'),
+    )!
+    expect(file.sessions[0].exercises.map((e) => [e.name, e.sets.length])).toEqual([['Squat (Barbell)', 1]])
+    expect(file.warmUps).toBe(1)
+    expect(file.leftOut).toBe(1)
+  })
+
   it('reads the date from its own digits, never through UTC', () => {
     const file = readStrong(csv(row('2026-03-29 00:30:00', 'A', 'Squat', 1, 50, 5)))!
     expect(file.sessions[0].date).toBe('2026-03-29')
