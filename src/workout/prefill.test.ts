@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { DayLog, SetCounts, SetEntry, Workout } from '../storage/types'
-import { bestText, countsOf, ctaText, formatKg, lastText, nextSet, setLabel, startingFrom, topSetOf } from './prefill'
+import { bestText, countsOf, ctaText, formatKg, ghostLabel, nextSet, noteText, setLabel, startingFrom, topSetOf } from './prefill'
 
 const set = (kg: number, reps: number, at = 0): SetEntry => ({ id: `s${kg}-${reps}-${at}`, kg, reps, at })
 const day = (gym: string | null): DayLog => ({ gym, boulder: false, source: 'manual', updatedAt: 0 })
 
 describe('nextSet', () => {
-  const last = { date: '2026-12-22', sets: [set(60, 8), set(62.5, 6)] }
+  // PRD-next Part 3: the steppers start on the grey plate about to be filled.
+  const last = (...sets: SetEntry[]) => ({ date: '2026-12-22', sets })
 
   it('first set ever: 20 kg × 10', () => {
     expect(nextSet([], null, 'bench-press')).toEqual({ kg: 20, reps: 10 })
@@ -14,16 +15,40 @@ describe('nextSet', () => {
   it('first set ever of a bodyweight exercise: Body × 10', () => {
     expect(nextSet([], null, 'pull-up')).toEqual({ kg: 0, reps: 10 })
   })
-  it('first set today: the first set from last time', () => {
-    expect(nextSet([], last, 'bench-press')).toEqual({ kg: 60, reps: 8 })
+  it('first set today: the first grey plate', () => {
+    expect(nextSet([], last(set(60, 8), set(62.5, 6)), 'bench-press')).toEqual({ kg: 60, reps: 8 })
   })
-  it('later sets: the previous set in this workout', () => {
-    expect(nextSet([set(65, 5), set(67.5, 3)], last, 'bench-press')).toEqual({ kg: 67.5, reps: 3 })
+  it("the PRD's example: last time 60 kg for 8, 8, 7; today's set 1 at 62.5 kg keeps 62.5", () => {
+    const l = last(set(60, 8), set(60, 8), set(60, 7))
+    expect(nextSet([set(62.5, 8)], l, 'bench-press')).toEqual({ kg: 62.5, reps: 8 })
+    expect(nextSet([set(62.5, 8), set(62.5, 8)], l, 'bench-press')).toEqual({ kg: 62.5, reps: 7 })
   })
-  it('after deleting the last set: the set before it, or last time when none is left', () => {
-    const today = [set(65, 5), set(67.5, 3)]
-    expect(nextSet(today.slice(0, 1), last, 'bench-press')).toEqual({ kg: 65, reps: 5 })
-    expect(nextSet([], last, 'bench-press')).toEqual({ kg: 60, reps: 8 })
+  it("follows last time's weights while today's match them", () => {
+    const l = last(set(60, 8), set(62.5, 6), set(65, 4))
+    expect(nextSet([set(60, 8)], l, 'bench-press')).toEqual({ kg: 62.5, reps: 6 })
+    expect(nextSet([set(60, 8), set(62.5, 5)], l, 'bench-press')).toEqual({ kg: 65, reps: 4 })
+  })
+  it('fewer reps than last time still moves on to the next grey plate', () => {
+    expect(nextSet([set(60, 6)], last(set(60, 8), set(60, 8)), 'bench-press')).toEqual({ kg: 60, reps: 8 })
+  })
+  it('more sets than last time: the same numbers as the previous set', () => {
+    const l = last(set(60, 8), set(60, 7))
+    expect(nextSet([set(60, 8), set(60, 7)], l, 'bench-press')).toEqual({ kg: 60, reps: 7 })
+    expect(nextSet([set(60, 8), set(60, 7), set(57.5, 9)], l, 'bench-press')).toEqual({ kg: 57.5, reps: 9 })
+  })
+  it('with no last time, later sets copy the previous one', () => {
+    expect(nextSet([set(65, 5), set(67.5, 3)], null, 'bench-press')).toEqual({ kg: 67.5, reps: 3 })
+  })
+  it('a bodyweight exercise follows its grey plates at body weight', () => {
+    const l = last(set(0, 8), set(0, 7), set(0, 6))
+    expect(nextSet([], l, 'pull-up')).toEqual({ kg: 0, reps: 8 })
+    expect(nextSet([set(0, 8)], l, 'pull-up')).toEqual({ kg: 0, reps: 7 })
+    expect(nextSet([set(5, 8)], l, 'pull-up')).toEqual({ kg: 5, reps: 7 })
+  })
+  it('after deleting a set, its grey plate is the next one again', () => {
+    const l = last(set(60, 8), set(62.5, 6))
+    expect(nextSet([set(65, 5)], l, 'bench-press')).toEqual({ kg: 65, reps: 6 })
+    expect(nextSet([], l, 'bench-press')).toEqual({ kg: 60, reps: 8 })
   })
 })
 
@@ -41,11 +66,14 @@ describe('texts', () => {
   it('formats weights without trailing zeros, and 0 as Body', () => {
     expect([formatKg(62.5), formatKg(60), formatKg(1.25), formatKg(0)]).toEqual(['62.5', '60', '1.25', 'Body'])
   })
-  it('"Last" shows the heaviest weight and the reps done at it', () => {
-    expect(lastText({ date: 'x', sets: [set(22.5, 10), set(22.5, 9), set(22.5, 9)] })).toBe('Last 22.5 kg × 10, 9, 9')
-    expect(lastText({ date: 'x', sets: [set(60, 8), set(62.5, 8), set(62.5, 7)] })).toBe('Last 62.5 kg × 8, 7')
-    expect(lastText({ date: 'x', sets: [set(0, 12), set(0, 10)] })).toBe('Last Body × 12, 10')
-    expect(lastText(null)).toBe('First time')
+  it('the note at the right: "New best", "First time" with no last time, otherwise nothing', () => {
+    const l = { date: 'x', sets: [set(60, 8)] }
+    expect(noteText([set(60, 8), set(62.5, 8)], l, 60)).toBe('New best, 62.5 kg')
+    expect(noteText([set(60, 8)], l, 60)).toBeNull()
+    expect(noteText([], l, 60)).toBeNull()
+    expect(noteText([set(62.5, 8)], null, null)).toBe('First time')
+    expect(noteText([], null, null)).toBe('First time')
+    expect(noteText([], undefined, undefined)).toBeNull() // still loading
   })
   it('"New best" only when this workout beats every earlier day', () => {
     expect(bestText([set(60, 8), set(62.5, 8)], 60)).toBe('New best, 62.5 kg')
@@ -56,6 +84,10 @@ describe('texts', () => {
   it('labels a set in full', () => {
     expect(setLabel('Bench press', 1, set(62.5, 8))).toBe('Bench press set 2, 62.5 kilograms, 8 reps')
     expect(setLabel('Pull-up', 0, set(0, 1))).toBe('Pull-up set 1, body weight, 1 rep')
+  })
+  it('labels a grey plate as last time, not logged yet', () => {
+    expect(ghostLabel('Bench press', 1, set(60, 8))).toBe('Bench press, last time set 2, 60 kilograms, 8 reps, not logged yet')
+    expect(ghostLabel('Pull-up', 0, set(0, 1))).toBe('Pull-up, last time set 1, body weight, 1 rep, not logged yet')
   })
   it('counts exercises with sets, and words the tray button', () => {
     const w: Workout = {

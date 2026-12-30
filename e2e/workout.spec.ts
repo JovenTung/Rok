@@ -13,6 +13,8 @@ const screen = (page: Page) => page.locator('.workout[data-open="true"]')
 const names = (page: Page) => page.locator('.workout-name').allInnerTexts()
 const row = (page: Page, name: string) => page.locator('.workout-row').filter({ has: page.locator('.workout-name', { hasText: name }) })
 const sets = (page: Page, name: string) => row(page, name).locator('.set').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))
+const ghosts = (page: Page, name: string) => row(page, name).locator('.set-ghost').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))
+const ghost = (name: string, n: number, kg: number, reps: number) => `${name}, last time set ${n}, ${kg} kilograms, ${reps} reps, not logged yet`
 const dockTitle = (page: Page) => page.locator('.dock-title')
 const kg = (page: Page) => page.locator('.dock-value').first()
 const reps = (page: Page) => page.locator('.dock-value').nth(1)
@@ -97,43 +99,48 @@ test.describe('a first workout', () => {
 test.describe('the logged sample', () => {
   test.beforeEach(({ page }) => open(page, { sample: 'logged' }))
 
-  test('opens where it was left: the last exercise logged, its next set filled in', async ({ page }) => {
+  test('opens where it was left: the last exercise logged, its next grey plate in the dock', async ({ page }) => {
     await expect(cta(page)).toHaveText('2 exercises, 5 sets')
     await openWorkout(page)
     expect(await names(page)).toEqual(['Bench press', 'Incline dumbbell press', 'Lateral raise', 'Triceps pushdown'])
     await expect(dockTitle(page)).toHaveText('Incline dumbbell press, set 3')
     await expect(kg(page)).toHaveText('22.5kg')
-    await expect(reps(page)).toHaveText('10reps')
-    await expect(row(page, 'Incline dumbbell press').locator('.workout-note')).toHaveText('Last 22.5 kg × 10, 9, 9')
+    await expect(reps(page)).toHaveText('9reps')
     const best = row(page, 'Bench press').locator('.workout-best')
     await expect(best).toHaveText('New best, 62.5 kg')
     await expect(best).toHaveCSS('font-weight', '600')
-    // An exercise with no sets yet starts from its first set last time.
-    await button(page, 'Next set of Lateral raise').click()
+    // An exercise with no sets yet starts from its first grey plate.
+    await button(page, ghost('Lateral raise', 1, 8, 15)).click()
     await expect(dockTitle(page)).toHaveText('Lateral raise, set 1')
     await expect(kg(page)).toHaveText('8kg')
     await expect(reps(page)).toHaveText('15reps')
   })
 
-  test('the next set copies the last; deleting the last set goes back to the one before, and Undo restores it', async ({ page }) => {
+  test('past the grey plates the next set copies the last; deleting a set brings its grey plate back, and Undo removes it again', async ({ page }) => {
     await openWorkout(page)
     await logButton(page).click()
     expect(await sets(page, 'Incline dumbbell press')).toHaveLength(3)
+    expect(await ghosts(page, 'Incline dumbbell press')).toEqual([])
     await expect(dockTitle(page)).toHaveText('Incline dumbbell press, set 4')
     await expect(kg(page)).toHaveText('22.5kg')
+    await expect(reps(page)).toHaveText('9reps')
 
     await button(page, 'Bench press set 3, 62.5 kilograms, 7 reps').click()
     await expect(dockTitle(page)).toHaveText('Bench press, set 3')
     await expect(logButton(page)).toHaveText('Save set')
     await button(page, 'Delete').click()
     expect(await sets(page, 'Bench press')).toEqual(['Bench press set 1, 60 kilograms, 8 reps', 'Bench press set 2, 62.5 kilograms, 8 reps'])
+    expect(await ghosts(page, 'Bench press')).toEqual([ghost('Bench press', 3, 60, 7)])
+    await expect(row(page, 'Bench press').locator('.set-next')).toHaveCount(0)
+    // Its reps, at today's weight: set 2 was heavier than last time's.
     await expect(dockTitle(page)).toHaveText('Bench press, set 3')
     await expect(kg(page)).toHaveText('62.5kg')
-    await expect(reps(page)).toHaveText('8reps')
+    await expect(reps(page)).toHaveText('7reps')
     await expect(page.locator('.dock-undo')).toHaveAttribute('data-on', 'true')
     await expect(page.locator('.dock-undo')).toContainText('Set deleted')
     await page.locator('.dock-undo').getByRole('button', { name: 'Undo' }).click()
     expect(await sets(page, 'Bench press')).toHaveLength(3)
+    expect(await ghosts(page, 'Bench press')).toEqual([])
     await expect.poll(() => savedSets(page, '2026-12-29')).toBe(6)
   })
 
@@ -167,13 +174,14 @@ test.describe('the logged sample', () => {
     await expect(field).toHaveAttribute('inputmode', 'decimal')
     await field.fill('62,5')
     // A stepper tap straight after typing still uses the typed value.
+    // (The dock starts on the grey plate's 9 reps.)
     await button(page, 'One rep more').click()
     await expect(kg(page)).toHaveText('62.5kg')
-    await expect(reps(page)).toHaveText('11reps')
+    await expect(reps(page)).toHaveText('10reps')
     await reps(page).click()
     await page.getByRole('textbox', { name: 'Reps' }).fill('abc')
     await page.keyboard.press('Enter')
-    await expect(reps(page)).toHaveText('11reps')
+    await expect(reps(page)).toHaveText('10reps')
   })
 
   test('changing the plate keeps the sets', async ({ page }) => {
@@ -362,6 +370,122 @@ test.describe('the logged sample', () => {
     expect(props).toContain('transform')
     expect(props.filter((p) => !['offset', 'computedOffset', 'easing', 'composite', 'transform', 'opacity'].includes(p))).toEqual([])
   })
+})
+
+// PRD-next Part 3: last time's sets wait as grey plates. The logged sample's last time:
+// Bench 60 × 8, 8, 7; Incline 22.5 × 10, 9, 9; Lateral raise 8 × 15, 14, 12; Triceps 25 × 12, 12, 10.
+test.describe("last time's sets", () => {
+  test.beforeEach(({ page }) => open(page, { sample: 'logged' }))
+
+  test('show as grey plates, the next one outlined, with no "Last" text', async ({ page }) => {
+    await openWorkout(page)
+    expect(await ghosts(page, 'Incline dumbbell press')).toEqual([ghost('Incline dumbbell press', 3, 22.5, 9)])
+    await expect(row(page, 'Incline dumbbell press').locator('.set-ghost')).toHaveAttribute('aria-pressed', 'true')
+    await expect(row(page, 'Incline dumbbell press').locator('.set-ghost .set-kg')).toHaveText('22.5 kg')
+    expect(await ghosts(page, 'Lateral raise')).toEqual([ghost('Lateral raise', 1, 8, 15), ghost('Lateral raise', 2, 8, 14), ghost('Lateral raise', 3, 8, 12)])
+    await expect(row(page, 'Lateral raise').locator('.set-ghost[aria-pressed="true"]')).toHaveCount(0)
+    expect(await ghosts(page, 'Bench press')).toEqual([])
+    // The plus waits until every grey plate is filled.
+    await expect(row(page, 'Bench press').locator('.set-next')).toHaveCount(1)
+    await expect(row(page, 'Incline dumbbell press').locator('.set-next')).toHaveCount(0)
+    await expect(row(page, 'Lateral raise').locator('.set-next')).toHaveCount(0)
+    await expect(page.locator('.workout-note')).toHaveText(['New best, 62.5 kg'])
+  })
+
+  test("logging fills them in order, keeping today's weight, and the plus comes after the last", async ({ page }) => {
+    await openWorkout(page)
+    // Tapping any grey plate picks its exercise.
+    await button(page, ghost('Triceps pushdown', 3, 25, 10)).click()
+    await expect(dockTitle(page)).toHaveText('Triceps pushdown, set 1')
+    await expect(kg(page)).toHaveText('25kg')
+    await expect(reps(page)).toHaveText('12reps')
+    await button(page, '2.5 kilograms more').click()
+    await logButton(page).click()
+    expect(await sets(page, 'Triceps pushdown')).toEqual(['Triceps pushdown set 1, 27.5 kilograms, 12 reps'])
+    expect(await ghosts(page, 'Triceps pushdown')).toEqual([ghost('Triceps pushdown', 2, 25, 12), ghost('Triceps pushdown', 3, 25, 10)])
+    await expect(row(page, 'Triceps pushdown').locator('.set-ghost').first()).toHaveAttribute('aria-pressed', 'true')
+    await expect(kg(page)).toHaveText('27.5kg')
+    await expect(reps(page)).toHaveText('12reps')
+    await logButton(page).click()
+    await expect(kg(page)).toHaveText('27.5kg')
+    await expect(reps(page)).toHaveText('10reps')
+    await logButton(page).click()
+    expect(await ghosts(page, 'Triceps pushdown')).toEqual([])
+    await expect(row(page, 'Triceps pushdown').locator('.set-next')).toHaveAttribute('aria-pressed', 'true')
+    await expect(reps(page)).toHaveText('10reps')
+    // More sets than last time.
+    await logButton(page).click()
+    expect(await sets(page, 'Triceps pushdown')).toHaveLength(4)
+    await back(page)
+    await expect(cta(page)).toHaveText('3 exercises, 9 sets')
+    await expect.poll(() => savedSets(page, '2026-12-29')).toBe(9)
+  })
+
+  test('unfilled grey plates are never saved or counted', async ({ page }) => {
+    await openWorkout(page)
+    await button(page, ghost('Triceps pushdown', 1, 25, 12)).click()
+    await logButton(page).click()
+    expect(await ghosts(page, 'Triceps pushdown')).toHaveLength(2)
+    await back(page)
+    await expect(cta(page)).toHaveText('3 exercises, 6 sets')
+    await expect.poll(() => savedSets(page, '2026-12-29')).toBe(6)
+    // Lateral raise only had grey plates, so it was left out; Triceps' last time is unchanged.
+    await openWorkout(page)
+    expect(await names(page)).toEqual(['Bench press', 'Incline dumbbell press', 'Triceps pushdown'])
+    expect(await ghosts(page, 'Triceps pushdown')).toEqual([ghost('Triceps pushdown', 2, 25, 12), ghost('Triceps pushdown', 3, 25, 10)])
+  })
+
+  test('more than six plates wrap onto a second row', async ({ page }) => {
+    await openWorkout(page)
+    for (let i = 0; i < 5; i++) await logButton(page).click()
+    await settled(page)
+    const tops = await row(page, 'Incline dumbbell press')
+      .locator('.set, .set-next')
+      .evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)))
+    expect(tops).toHaveLength(8)
+    expect(new Set(tops.slice(0, 6)).size).toBe(1)
+    expect(tops[6]).toBeGreaterThan(tops[0])
+  })
+})
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`grey plates use their own greys, ${scheme}`, async ({ page }) => {
+    const light = scheme === 'light'
+    await page.emulateMedia({ colorScheme: scheme })
+    await open(page, { sample: 'logged' })
+    await openWorkout(page)
+    const next = row(page, 'Incline dumbbell press').locator('.set-ghost')
+    await expect(next.locator('.set-disc')).toHaveCSS('background-color', light ? 'rgb(201, 211, 223)' : 'rgb(51, 64, 89)')
+    await expect(next.locator('.set-hub')).toHaveCSS('background-color', light ? 'rgb(219, 226, 235)' : 'rgb(39, 50, 69)')
+    await expect(next.locator('.set-reps')).toHaveCSS('color', light ? 'rgb(19, 26, 38)' : 'rgb(241, 245, 251)')
+    const waiting = row(page, 'Lateral raise').locator('.set-ghost').first()
+    await expect(waiting.locator('.set-reps')).toHaveCSS('color', light ? 'rgb(74, 87, 108)' : 'rgb(169, 181, 200)')
+    await expect(waiting.locator('.set-kg')).toHaveCSS('color', light ? 'rgb(74, 87, 108)' : 'rgb(169, 181, 200)')
+  })
+}
+
+test('last time comes from any plate, and a day in the past uses the workout before it', async ({ page }) => {
+  await open(page, { sample: 'fresh' })
+  await button(page, 'Gym, upper, lower').click()
+  const benchOn = async (key: string, plate: string, waiting: string[], logs: number) => {
+    await day(page, key).click()
+    await pick(page, plate).click()
+    await openWorkout(page)
+    // Once logged, its row also reads the latest top set: "Bench press 20 kg × 10".
+    await picker(page).locator('.pick-name').getByText('Bench press', { exact: true }).click()
+    // Last time is read as it's added, a moment after the tap.
+    await expect.poll(() => ghosts(page, 'Bench press')).toEqual(waiting)
+    for (let i = 0; i < logs; i++) await logButton(page).click()
+    await back(page)
+  }
+  const twenty = [ghost('Bench press', 1, 20, 10), ghost('Bench press', 2, 20, 10)]
+  // Sunday on Upper: two sets at the default 20 kg × 10.
+  await benchOn('2026-12-27', 'upper', [], 2)
+  await expect(page.locator('.tray-cta')).toHaveText('1 exercise, 2 sets')
+  // Today on Gym, another plate: Sunday's two sets wait as grey plates. Three sets today.
+  await benchOn('2026-12-29', 'gym', twenty, 3)
+  // Monday, between them: still Sunday's two, not today's three.
+  await benchOn('2026-12-28', 'gym', twenty, 0)
 })
 
 test('a workout keeps the day it was opened on, past midnight', async ({ page }) => {

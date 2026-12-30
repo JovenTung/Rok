@@ -79,6 +79,18 @@ describe('workout store', () => {
     expect(await s.lastBefore('squat', '2026-12-29')).toBeNull()
   })
 
+  it('"last" is the latest earlier workout with the exercise, whatever its plate, with every set in order', async () => {
+    const s = await openWorkoutStore()
+    await s.save(workout('2026-12-20', { 'bench-press': [set(60, 8), set(62.5, 6), set(60, 7)] }), 'push', ['bench-press'])
+    await s.save(workout('2026-12-27', { squat: [set(100, 5)] }), 'upper', ['squat'])
+    await s.save(workout('2026-12-29', { 'bench-press': [set(65, 5)] }), 'upper', ['bench-press'])
+    const last = await s.lastBefore('bench-press', '2026-12-29')
+    expect(last?.date).toBe('2026-12-20')
+    expect(last?.sets.map((x) => [x.kg, x.reps])).toEqual([[60, 8], [62.5, 6], [60, 7]])
+    // Editing a day in the past: the workout before that day, not the latest one.
+    expect((await s.lastBefore('bench-press', '2026-12-28'))?.date).toBe('2026-12-20')
+  })
+
   it('finds the latest top set of each exercise', async () => {
     const s = await openWorkoutStore()
     await s.save(workout('2026-12-01', { 'cable-row': [set(45, 10)], 'face-pull': [set(20, 15)] }), 'upper', ['cable-row', 'face-pull'])
