@@ -1,0 +1,407 @@
+/* Progress: Strength and Days (PRD F8, F9). Sizes from design/prototype-source.html
+   lines 138–196. Only transform and opacity move; the line draws itself with clip-path. */
+
+.progress {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  background-color: var(--bg);
+  transition: transform 0.5s var(--ease), visibility 0s;
+}
+.progress::-webkit-scrollbar {
+  display: none;
+}
+.progress:focus {
+  outline: none;
+}
+.progress[data-open='false'] {
+  transform: translateX(100%);
+  visibility: hidden;
+  /* Taps go straight through to home while it slides away. */
+  pointer-events: none;
+  transition: transform 0.5s var(--ease), visibility 0.5s;
+}
+
+.screen-header {
+  flex: none;
+  padding: max(48px, calc(env(safe-area-inset-top) + 4px)) 20px 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.screen-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-weight: 400;
+  font-size: 26px;
+  line-height: 44px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Strength | Days, and 3M 6M 1Y */
+.progress-controls {
+  flex: none;
+  margin: 10px 20px 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.tabs {
+  display: flex;
+  border-radius: 22px;
+  background-color: var(--tray);
+}
+.tab {
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 22px;
+  font-weight: 600;
+  font-size: 16px;
+}
+.tab[aria-pressed='true'] {
+  background-color: var(--ink);
+  color: var(--tray);
+}
+.ranges {
+  display: flex;
+}
+.range {
+  width: 44px;
+  height: 44px;
+  font-weight: 600;
+  font-size: 16px;
+  color: var(--mut);
+}
+.range span {
+  padding: 2px 0;
+}
+.range[aria-pressed='true'] {
+  color: var(--ink);
+}
+.range[aria-pressed='true'] span {
+  box-shadow: 0 2px 0 var(--ink);
+}
+
+/* Headline over either chart */
+.lift,
+.tally {
+  flex: none;
+  margin: 20px 20px 0;
+}
+.chart-name {
+  margin: 0;
+  font-weight: 600;
+  font-size: 18px;
+}
+.chart-head {
+  margin: 2px 0 0;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.chart-big {
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 38px;
+  line-height: 46px;
+  letter-spacing: -0.02em;
+}
+.chart-note {
+  font-size: 16px;
+  color: var(--mut);
+}
+
+/* Strength */
+.lift-chart {
+  position: relative;
+  margin-top: 12px;
+  height: 176px;
+  border-radius: 8px;
+}
+.lift-chart:has(.lift-scrub:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+}
+.lift-grid {
+  position: absolute;
+  left: 34px;
+  right: 0;
+  height: 1px;
+  background-color: var(--line);
+}
+.lift-kg {
+  position: absolute;
+  left: 0;
+  font-size: 14px;
+  line-height: 16px;
+  color: var(--mut);
+}
+.lift-line {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  animation: draw-line 0.9s var(--ease);
+}
+@keyframes draw-line {
+  from {
+    clip-path: inset(-20px 100% -20px 0);
+  }
+  to {
+    clip-path: inset(-20px -20px -20px 0);
+  }
+}
+.lift-hair {
+  position: absolute;
+  left: 0;
+  top: 6px;
+  width: 1px;
+  height: 142px;
+  background-color: var(--slot);
+}
+.lift-dot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 18px;
+  height: 18px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 3px solid var(--bg);
+  background-color: var(--c);
+}
+.lift-month {
+  position: absolute;
+  top: 158px;
+  font-size: 14px;
+  line-height: 18px;
+  color: var(--mut);
+}
+.lift-scrub {
+  position: absolute;
+  left: 34px;
+  top: 0;
+  width: calc(100% - 34px);
+  height: 154px;
+  margin: 0;
+  opacity: 0;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+/* The white sheet under either chart */
+.progress-sheet {
+  flex: 1 0 200px;
+  margin-top: 26px;
+  padding: 18px 20px 0;
+  border-radius: 32px 32px 0 0;
+  background-color: var(--tray);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.tally + .progress-sheet {
+  margin-top: 10px;
+}
+.progress-sheet-title {
+  margin: 0;
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 18px;
+  letter-spacing: -0.01em;
+}
+.lifts,
+.kinds {
+  margin: 8px 0 0;
+  padding: 0 0 max(12px, env(safe-area-inset-bottom));
+  list-style: none;
+}
+.lifts {
+  margin-left: -20px;
+  margin-right: -20px;
+}
+.lift-row {
+  width: 100%;
+  height: 54px;
+  padding: 0 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+}
+.lift-row[aria-pressed='true'] {
+  background-color: var(--field);
+}
+.lift-row-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  font-size: 17px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lift-row svg {
+  flex: none;
+}
+.lift-row-change {
+  flex: none;
+  width: 74px;
+  text-align: right;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Days */
+.days-chart {
+  margin-top: 14px;
+  display: flex;
+  height: 256px;
+}
+.days-col {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 256px;
+}
+.days-total,
+.days-month {
+  position: absolute;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 14px;
+  line-height: 18px;
+  color: var(--mut);
+}
+.days-month {
+  bottom: 0;
+}
+.days-col[data-on='true'] .days-total,
+.days-col[data-on='true'] .days-month {
+  font-weight: 700;
+  color: var(--ink);
+}
+.days-bar {
+  position: absolute;
+  bottom: 100px;
+  border-radius: 4px 4px 0 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  transform-origin: 50% 100%;
+  animation: grow-bar 0.6s var(--ease) backwards;
+}
+.days-bar > span {
+  flex: none;
+  background-color: var(--rim);
+  box-shadow: var(--edge);
+}
+.days-climb {
+  position: absolute;
+  top: 166px;
+  border-radius: 0 0 4px 4px;
+  background-color: var(--jug);
+  transform-origin: 50% 0;
+  animation: grow-bar 0.6s var(--ease) backwards;
+}
+@keyframes grow-bar {
+  from {
+    transform: scaleY(0);
+  }
+}
+.kinds li {
+  height: 54px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 17px;
+}
+.kind-icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+}
+.kind-plate {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background-color: var(--rim);
+  box-shadow: var(--edge);
+}
+.kind-plate::after {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background-color: var(--hub);
+}
+.kind-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+}
+.kind-count {
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Nothing to chart yet */
+.progress-empty {
+  position: relative;
+  flex: 1 0 auto;
+  min-height: 420px;
+}
+.progress-empty-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 68px;
+}
+.progress-empty-bar .barbell {
+  height: 84px;
+  margin-top: 0;
+}
+.progress-empty-text {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  bottom: max(26px, env(safe-area-inset-bottom));
+}
+.progress-empty-text h2 {
+  margin: 0;
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 32px;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+}
+.progress-empty-text p {
+  margin: 10px 0 0;
+  font-size: 17px;
+  line-height: 1.4;
+  color: var(--mut);
+}
+.progress-go {
+  margin-top: 26px;
+  width: 100%;
+  height: 54px;
+  border-radius: 27px;
+  background-color: var(--ink);
+  color: var(--tray);
+  font-weight: 600;
+  font-size: 17px;
+}

@@ -11,19 +11,32 @@
   --field: #edf1f6;
   --focus: #4b96f3;
 
-  --gym: #f5b800;
-  --gym-c: #ffd35c;
-  --gym-fg: #131a26;
-  --upper: #1d6fd6;
-  --upper-c: #1657ab;
-  --upper-fg: #ffffff;
-  --lower: #d8372a;
-  --lower-c: #b02a1f;
-  --lower-fg: #ffffff;
+  /* Plate colours (PRD §4): plate, centre (-c), text on it (-fg), chart line (-line). */
+  --blue: #1d6fd6;
+  --blue-c: #1657ab;
+  --blue-fg: #ffffff;
+  --blue-line: #1d6fd6;
+  --red: #d8372a;
+  --red-c: #b02a1f;
+  --red-fg: #ffffff;
+  --red-line: #d8372a;
+  --yellow: #f5b800;
+  --yellow-c: #ffd35c;
+  --yellow-fg: #131a26;
+  --yellow-line: #a87900;
+  --purple: #5b2a9d;
+  --purple-c: #7d52c4;
+  --purple-fg: #ffffff;
+  --purple-line: #5b2a9d;
+  --pink: #ee7fb0;
+  --pink-c: #f8b9d3;
+  --pink-fg: #131a26;
+  --pink-line: #c4447f;
+  /* Archived plates in charts, and a day whose plate is missing. */
+  --grey: #8fa0b5;
+  --grey-c: #a9b7c8;
+  --grey-fg: #131a26;
   --jug: #3dbd85;
-
-  --chart-upper: #1d6fd6;
-  --chart-lower: #d8372a;
 }
 
 :root[data-theme='dark'] {
@@ -37,8 +50,48 @@
   --steel2: #77859d;
   --field: #2d394e;
 
-  --chart-upper: #4b96f3;
-  --chart-lower: #f4604f;
+  --blue-line: #4b96f3;
+  --red-line: #f4604f;
+  --yellow-line: #f5b800;
+  --purple-line: #a98be0;
+  --pink-line: #ee7fb0;
+}
+
+/* Anything drawn as a plate sets data-colour and reads these. */
+[data-colour] {
+  --rim: var(--grey);
+  --hub: var(--grey-c);
+  --on: var(--grey-fg);
+  --edge: 0 0 #0000;
+}
+[data-colour='blue'] {
+  --rim: var(--blue);
+  --hub: var(--blue-c);
+  --on: var(--blue-fg);
+}
+[data-colour='red'] {
+  --rim: var(--red);
+  --hub: var(--red-c);
+  --on: var(--red-fg);
+}
+[data-colour='yellow'] {
+  --rim: var(--yellow);
+  --hub: var(--yellow-c);
+  --on: var(--yellow-fg);
+}
+[data-colour='purple'] {
+  --rim: var(--purple);
+  --hub: var(--purple-c);
+  --on: var(--purple-fg);
+}
+[data-colour='pink'] {
+  --rim: var(--pink);
+  --hub: var(--pink-c);
+  --on: var(--pink-fg);
+}
+/* Purple is too dim on the dark background without an inner edge. */
+:root[data-theme='dark'] [data-colour='purple'] {
+  --edge: inset 0 0 0 1.5px #a98be0;
 }
 
 @theme inline {

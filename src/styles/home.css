@@ -80,7 +80,8 @@
   min-width: 0;
   height: calc(var(--h) * 100cqh / 84);
   border-radius: 4px;
-  box-shadow: inset -3px 0 0 rgba(0, 0, 0, 0.16);
+  background-color: var(--rim);
+  box-shadow: var(--edge), inset -3px 0 0 rgba(0, 0, 0, 0.16);
 }
 .barbell-collar {
   flex: none;
@@ -202,18 +203,75 @@
   border-radius: 32px 32px 0 0;
   background-color: var(--tray);
 }
+.tray-head {
+  margin: 0 -5px 0 5px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.tray-head h2 {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tray-head .icon-btn {
+  flex: none;
+  color: var(--mut);
+}
+/* One row always: one column per plate plus the jug (PRD §4, tray sizes). */
 .tray-picks {
   margin-top: 12px;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr));
 }
 .tray-pick {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 7px;
   font-weight: 600;
   font-size: 16px;
+}
+.tray-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The plate is drawn at 64 px and scaled for 4 and 5 plates (58 and 50 px). */
+.tray-spot {
+  width: 64px;
+  height: 64px;
+  display: grid;
+  place-items: center;
+}
+.tray-disc {
+  position: relative;
+  flex: none;
+  width: 64px;
+  height: 64px;
+}
+.tray[data-count='4'] .tray-pick {
+  font-size: 15px;
+}
+.tray[data-count='4'] .tray-spot {
+  width: 60px;
+}
+.tray[data-count='4'] .tray-disc {
+  transform: scale(0.9);
+}
+.tray[data-count='5'] .tray-pick {
+  font-size: 14px;
+}
+.tray[data-count='5'] .tray-spot {
+  width: 52px;
+}
+.tray[data-count='5'] .tray-disc {
+  transform: scale(0.78);
 }
 .tray-slot {
   position: absolute;
@@ -230,6 +288,10 @@
   inset: 7px 1px;
   border-radius: 50% 50% 46% 46% / 62% 62% 38% 38%;
 }
+.tray[data-count='4'] .tray-slot-jug,
+.tray[data-count='5'] .tray-slot-jug {
+  inset: 12px 8px;
+}
 .tray-slot[data-on='true'] {
   opacity: 1;
 }
@@ -242,12 +304,18 @@
   transform: translateY(-90px) rotate(-90deg) scale(0);
   opacity: 0;
 }
+/* 66×64 box; with 4 or 5 plates it holds the small jug. Its sides may overhang the column. */
+.tray-jug-box {
+  position: relative;
+  width: 66px;
+  height: 64px;
+  margin: 0 -10px;
+}
 .tray-jug {
   position: absolute;
-  left: 0;
-  top: 6px;
-  width: 66px;
-  height: 52px;
+  inset: 0;
+  display: grid;
+  place-items: center;
 }
 .tray-jug svg {
   display: block;

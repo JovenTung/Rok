@@ -76,7 +76,7 @@ describe('loading and saving', () => {
     loadDayStore(storage)
     expect(storage.getItem(BROKEN_KEY)).toBe('first')
   })
-  it.each([['[]'], ['{"version":2,"days":{},"settings":{"theme":"system"}}'], ['null'], ['{"version":1}']])(
+  it.each([['[]'], ['{"version":3,"days":{},"settings":{"theme":"system"}}'], ['null'], ['{"version":1}']])(
     'treats %s as broken',
     (raw) => {
       const storage = new MemoryStorage()

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type CSSProperties } from 'react'
 import { EASE, play } from '../app/animate'
+import type { Plate } from '../storage/plates'
 import type { DateKey, DayLog } from '../storage/types'
 import { DayCell } from './DayCell'
 import { dayKey, isFuture, monthLayout, type YearMonth } from './monthMath'
@@ -10,13 +11,14 @@ const WEEKDAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 interface Props {
   view: YearMonth
   days: Record<DateKey, DayLog>
+  lookup: (id: string | null | undefined) => Plate | null
   selected: DateKey
   today: DateKey
   onSelect: (key: DateKey) => void
   onSwipe: (delta: 1 | -1) => void
 }
 
-export function MonthGrid({ view, days, selected, today, onSelect, onSwipe }: Props) {
+export function MonthGrid({ view, days, lookup, selected, today, onSelect, onSwipe }: Props) {
   const grid = useRef<HTMLDivElement>(null)
 
   // A new month slides in 60 px from the side you're heading to, and fades in.
@@ -48,6 +50,7 @@ export function MonthGrid({ view, days, selected, today, onSelect, onSwipe }: Pr
         day={n}
         col={n === 1 ? lead + 1 : undefined}
         log={days[k]}
+        plate={lookup(days[k]?.gym)}
         selected={k === selected}
         isToday={k === today}
         disabled={isFuture(k, today)}

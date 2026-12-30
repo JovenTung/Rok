@@ -68,6 +68,12 @@ export function longDayName(k: DateKey): string {
   return `${WEEKDAYS[weekdayMon(d)]} ${d.getDate()} ${MONTHS[d.getMonth()]}`
 }
 
+/** "Tue 29 Dec". */
+export function shortDayName(k: DateKey): string {
+  const d = keyToDate(k)
+  return `${WEEKDAYS[weekdayMon(d)].slice(0, 3)} ${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}`
+}
+
 /** Zero-padded keys sort as strings. */
 export function isFuture(k: DateKey, today: DateKey): boolean {
   return k > today
