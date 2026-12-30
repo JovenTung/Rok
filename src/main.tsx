@@ -7,6 +7,11 @@ import { repository } from './storage/repository'
 import './styles/app.css'
 
 async function boot() {
+  // New visitors, and anyone at ?welcome, see the front page first (PRD-next Part 5). The
+  // script in index.html decided before the first paint; only they fetch its code.
+  const front = document.documentElement.dataset.front
+  const frontPage = front ? import('./front/FrontPage') : null
+  frontPage?.catch(() => {}) // handled where it's awaited
   let DevCrash: ComponentType | null = null
   if (import.meta.env.DEV) {
     // Dev only: ?sample loads the data behind design/screens/home.png; =logged, =ppl, =five
@@ -45,12 +50,25 @@ async function boot() {
 
   // Load (and migrate) the day store before the first render, so the first frame is right.
   repository().getDays()
-  show(
-    <CrashBoundary>
+  const app = (
+    <>
       <App />
       {DevCrash && <DevCrash />}
-    </CrashBoundary>,
+    </>
   )
+  if (frontPage) {
+    try {
+      const { FrontPage } = await frontPage
+      return show(
+        <CrashBoundary>
+          <FrontPage welcome={front === 'welcome'}>{app}</FrontPage>
+        </CrashBoundary>,
+      )
+    } catch (err) {
+      console.warn('Rok: could not load the front page', err)
+    }
+  }
+  show(<CrashBoundary>{app}</CrashBoundary>)
 }
 
 boot()

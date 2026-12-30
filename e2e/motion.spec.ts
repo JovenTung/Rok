@@ -104,7 +104,14 @@ test.describe('with Reduce Motion', () => {
       const out: string[] = []
       for (const sel of steps) {
         if (sel.startsWith('wait:')) continue
-        document.querySelector<HTMLElement>(sel)!.click()
+        // A screen that loads when first opened (its code and data) can take a few frames to
+        // appear. There's no slide to wait for, so wait only for it to be there.
+        let el = document.querySelector<HTMLElement>(sel)
+        for (let i = 0; i < 240 && !el; i++) {
+          await frame()
+          el = document.querySelector<HTMLElement>(sel)
+        }
+        el!.click()
         await frame()
         if (document.getAnimations().some((a) => a.playState === 'running')) out.push(sel)
       }

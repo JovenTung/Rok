@@ -1,0 +1,331 @@
+/* The front page (PRD-next Part 5). Loaded with its own chunk, never by returning users.
+   Phone sizes from design/prototype-source.html lines 314–341, computer sizes (from
+   1,100 px, chosen in FrontPage.tsx) from design/prototype-front-computer.html. The demo
+   reuses the calendar's barbell, day cells and tray picks, drawn bigger. Only transform and
+   opacity move. */
+
+.front {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background-color: var(--bg);
+  transition: transform 0.6s var(--ease), visibility 0.6s;
+}
+.front[data-open='false'] {
+  transform: translateY(-102%);
+  visibility: hidden;
+  /* Taps go straight through to the app while it slides away. */
+  pointer-events: none;
+}
+.front-page {
+  position: relative;
+  max-width: 480px;
+  min-height: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  /* Plates sliding in from the right never make the page scroll sideways. */
+  overflow-x: clip;
+}
+.front-head {
+  padding: max(48px, calc(env(safe-area-inset-top) + 4px)) 20px 0;
+}
+.front-logo {
+  font-family: var(--font-display);
+  font-size: 29px;
+  line-height: 44px;
+}
+.front-intro h1 {
+  margin: 10px 20px 0;
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 36px;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+}
+.front-intro p {
+  margin: 12px 20px 0;
+  font-size: 17px;
+  line-height: 1.38;
+  color: var(--mut);
+}
+
+/* The calendar's barbell at 1.3 times its size. */
+.front-bar {
+  margin-top: 18px;
+}
+.front-bar .barbell {
+  flex: none;
+  height: 108px;
+  margin-top: 0;
+}
+.front-bar .barbell-bar {
+  right: 24px;
+  height: 16px;
+  margin-top: -8px;
+  border-radius: 0 8px 8px 0;
+}
+.front-bar .barbell-stop {
+  left: 8px;
+  width: 15px;
+  height: 52px;
+  margin-top: -26px;
+  border-radius: 5px;
+}
+.front-bar .barbell-plates {
+  margin-left: 26px;
+  gap: 3px;
+}
+.front-bar .barbell-plate {
+  width: 20px;
+  height: calc(var(--h) * 1.3px);
+  box-shadow: var(--edge), inset -4px 0 0 rgba(0, 0, 0, 0.16);
+}
+.front-bar .barbell-collar {
+  width: 11px;
+  height: 34px;
+  border-radius: 4px;
+}
+
+.front-count {
+  margin: 6px 20px 10px;
+  font-size: 17px;
+  font-weight: 500;
+}
+.front-days {
+  margin: 0 13px 16px;
+}
+.front-weekdays,
+.front-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.front-weekdays {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--mut);
+  text-align: center;
+}
+.front-week {
+  height: 58px;
+}
+
+/* On a phone the tray sits at the bottom, or at the end when the page has to scroll. */
+.front-tray {
+  margin-top: auto;
+  padding: 18px 15px 0;
+  border-radius: 32px 32px 0 0;
+  background-color: var(--tray);
+}
+.front-try {
+  margin: 0 5px;
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 20px;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+.front .tray-picks {
+  margin-top: 14px;
+}
+.front-actions {
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+.front-go {
+  margin-top: 16px;
+  width: 100%;
+  height: 54px;
+  border-radius: 27px;
+  background-color: var(--ink);
+  color: var(--tray);
+  font-weight: 600;
+  font-size: 17px;
+}
+.front-links {
+  min-height: 44px;
+  margin: 4px 5px 0;
+  display: flex;
+  justify-content: space-between;
+}
+.front-link {
+  height: 44px;
+  font-weight: 600;
+  font-size: 16px;
+}
+.front-note {
+  max-width: 300px;
+  font-size: 17px;
+  line-height: 1.35;
+  color: var(--mut);
+}
+
+/* Add to Home Screen. Centred in a phone's width on a wide screen, such as an iPad. */
+.front .sheet {
+  left: max(0px, 50% - 240px);
+  right: max(0px, 50% - 240px);
+  padding-bottom: max(30px, env(safe-area-inset-bottom));
+}
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.step {
+  margin-top: 18px;
+  display: flex;
+  gap: 14px;
+}
+.step-num {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background-color: var(--field);
+  display: grid;
+  place-items: center;
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 17px;
+}
+.step-text {
+  padding-top: 7px;
+}
+.step-title {
+  display: block;
+  font-weight: 600;
+  font-size: 18px;
+}
+.step-detail {
+  display: block;
+  margin-top: 3px;
+  font-size: 16px;
+  line-height: 1.35;
+  color: var(--mut);
+}
+.steps-safari,
+.steps-note {
+  border-radius: 22px;
+  background-color: var(--field);
+}
+.steps-safari {
+  margin-top: 18px;
+  padding: 14px 18px 16px;
+}
+.steps-safari .step-detail {
+  margin-top: 4px;
+}
+.steps-note {
+  margin: 24px 0 0;
+  padding: 16px 18px;
+  font-size: 17px;
+  line-height: 1.38;
+}
+
+/* From 1,100 px: words on the left, the demo on the right, the barbell along the bottom. */
+.front-page[data-layout='computer'] {
+  max-width: none;
+  display: grid;
+  grid-template-columns: 64px minmax(0, 610px) minmax(48px, 1fr) 410px 64px;
+  grid-template-rows: auto auto 1fr auto;
+  padding-bottom: 40px;
+}
+[data-layout='computer'] .front-head {
+  grid-column: 2 / 5;
+  grid-row: 1;
+  padding: max(34px, env(safe-area-inset-top)) 0 0;
+}
+[data-layout='computer'] .front-logo {
+  font-size: 36px;
+  line-height: 48px;
+}
+[data-layout='computer'] .front-left {
+  grid-column: 2;
+  grid-row: 2;
+  margin-top: 60px;
+}
+[data-layout='computer'] .front-intro h1 {
+  margin: 0;
+  font-size: 64px;
+  line-height: 1.03;
+  letter-spacing: -0.03em;
+}
+[data-layout='computer'] .front-intro p {
+  margin: 22px 0 0;
+  max-width: 520px;
+  font-size: 21px;
+  line-height: 1.4;
+}
+[data-layout='computer'] .front-actions {
+  margin-top: 28px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+[data-layout='computer'] .front-go {
+  flex: none;
+  width: auto;
+  margin: 0;
+  padding: 0 32px;
+  font-size: 18px;
+}
+[data-layout='computer'] .front-right {
+  grid-column: 4;
+  grid-row: 2;
+  margin-top: 60px;
+}
+[data-layout='computer'] .front-count {
+  margin: 0 0 12px 10px;
+  font-size: 18px;
+}
+[data-layout='computer'] .front-days {
+  margin: 0;
+}
+[data-layout='computer'] .front-tray {
+  margin-top: 14px;
+  padding: 20px 18px 22px;
+  border-radius: 32px;
+}
+[data-layout='computer'] .front-try {
+  margin: 0 6px;
+}
+
+/* The barbell runs the full width, 2.8 times the calendar's size. */
+[data-layout='computer'] .front-bar {
+  grid-column: 1 / -1;
+  grid-row: 4;
+  margin-top: 0;
+}
+[data-layout='computer'] .front-bar .barbell {
+  height: 232px;
+}
+[data-layout='computer'] .front-bar .barbell-bar {
+  right: 64px;
+  height: 34px;
+  margin-top: -17px;
+  border-radius: 0 17px 17px 0;
+}
+[data-layout='computer'] .front-bar .barbell-stop {
+  left: 40px;
+  width: 34px;
+  height: 116px;
+  margin-top: -58px;
+  border-radius: 11px;
+}
+[data-layout='computer'] .front-bar .barbell-plates {
+  margin-left: 80px;
+  gap: 6px;
+}
+[data-layout='computer'] .front-bar .barbell-plate {
+  width: 42px;
+  height: calc(var(--h) * 2.8px);
+  border-radius: 10px;
+  box-shadow: var(--edge), inset -8px 0 0 rgba(0, 0, 0, 0.16);
+}
+[data-layout='computer'] .front-bar .barbell-collar {
+  width: 24px;
+  height: 74px;
+}

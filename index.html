@@ -5,8 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#e6ecf3" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="description" content="Gym and bouldering tracker" />
+    <meta name="description" content="Log your sets and reps, mark your climbing days, and see your lifts go up." />
     <title>Rok</title>
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Rok" />
+    <meta property="og:title" content="Rok, a gym and bouldering calendar" />
+    <meta property="og:description" content="Log your sets and reps, mark your climbing days, and see your lifts go up." />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -15,14 +20,45 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <style>html{background:#e6ecf3}html[data-theme=dark]{background:#151b27}</style>
     <script>
-      // Set the theme before first paint so dark mode never flashes white.
+      // Before the first paint: the theme, so dark mode never flashes white, and whether this
+      // visit opens on the front page (PRD-next Part 5), so neither page flashes up first.
       (function () {
-        var s, r = document.documentElement;
-        try { s = JSON.parse(localStorage.getItem('rok.days')).settings.theme } catch (e) {}
+        var raw = null, st = null, s, r = document.documentElement;
+        try { raw = localStorage.getItem('rok.days'); st = JSON.parse(raw) } catch (e) {}
+        try { s = st.settings.theme } catch (e) {}
         var d = s === 'dark' || (s !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
         r.dataset.theme = d ? 'dark' : 'light';
         r.style.colorScheme = d ? 'dark' : 'light';
         document.querySelector('meta[name=theme-color]').content = d ? '#151b27' : '#e6ecf3';
+        try {
+          // The front page: in a browser where Rok has saved nothing yet, or with ?welcome.
+          // Nothing is saved before a split is chosen, so that means no split chosen and
+          // nothing logged. Deleting everything keeps the theme saved, so it goes to the split
+          // chooser instead (PRD-next Part 4), as does the installed app's first open.
+          var u = new URL(location.href), p = u.pathname;
+          if (p !== '/' && p !== '/index.html') return;
+          var welcome = u.searchParams.has('welcome');
+          var fresh = raw === null;
+          var installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+          var sample = '%DEV%' === 'true' && u.searchParams.has('sample');
+          if (!welcome && !(fresh && !installed && !sample)) return;
+          r.dataset.front = welcome ? 'welcome' : 'new';
+          if (welcome) {
+            u.searchParams.delete('welcome');
+            history.replaceState(history.state, '', u.pathname + u.search + u.hash);
+          }
+          // Fetch the front page's code now rather than after the app's own.
+          var files = __ROK_FRONT__;
+          for (var i = 0; i < files.length; i++) {
+            var l = document.createElement('link');
+            l.rel = /\.css$/.test(files[i]) ? 'preload' : 'modulepreload';
+            if (l.rel === 'preload') l.as = 'style';
+            l.href = files[i];
+            document.head.appendChild(l);
+          }
+          // Its main button offers the browser's own install prompt, when there is one.
+          addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.rokInstall = e });
+        } catch (e) {}
       })();
     </script>
     <link rel="preload" href="/fonts/bungee-400.woff2" as="font" type="font/woff2" crossorigin />

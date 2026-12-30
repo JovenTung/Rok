@@ -12,10 +12,15 @@ export function updateNow(s: { visible: boolean; waiting: boolean; controlled: b
   return s.visible && s.waiting && s.controlled && !s.workoutOpen && !s.screenOpen
 }
 
-export function startOffline(repo: Repository): void {
-  // Ask the browser not to clear Rok's data when space runs low (PRD §6, iPhone storage).
+/**
+ * Asks the browser not to clear Rok's data when space runs low (PRD §6, iPhone storage).
+ * Called once the app itself shows, never on the front page: some browsers ask the visitor.
+ */
+export function keepData(): void {
   navigator.storage?.persisted?.().then((kept) => kept || navigator.storage.persist()).catch(() => {})
+}
 
+export function startOffline(repo: Repository): void {
   if (!('serviceWorker' in navigator)) return
   const register = () =>
     navigator.serviceWorker.register('/sw.js').then(

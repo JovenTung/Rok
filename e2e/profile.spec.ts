@@ -108,7 +108,10 @@ test.describe('Delete my training', () => {
     await page.getByRole('group', { name: 'Appearance' }).getByRole('button', { name: 'Dark' }).click()
     const sheet = await openDelete(page)
     await sheet.getByPlaceholder('Type delete to confirm').fill(' Delete ')
+    // The old page shows the split chooser for a moment before the reload, so wait for the reload.
+    const reloaded = page.waitForEvent('load')
     await sheet.getByRole('button', { name: 'Delete my training' }).click()
+    await reloaded
 
     // It starts again like a new phone: the split chooser, nothing logged, still dark.
     await expect(page.getByRole('dialog', { name: /split/i })).toBeVisible()
@@ -163,8 +166,10 @@ test.describe('backup', () => {
     await (await chooser).setFiles(path)
     const ask = page.getByRole('group', { name: /Replace everything on this phone/ })
     await expect(ask).toContainText(`It has ${Object.values(backup.days.days).filter((d) => (d as { gym: string | null }).gym).length} gym days and ${backup.workouts.length} workouts.`)
+    // It starts again from the restored data. The old page shows it for a moment before the reload, so wait for the reload.
+    const reloaded = page.waitForEvent('load')
     await button(page, 'Replace').click()
-    // It starts again from the restored data.
+    await reloaded
     await expect(page.locator('[data-day="2026-12-29"]')).toHaveAttribute('aria-label', 'Tuesday 29 December, Upper, bouldering')
     await expect(page.locator('.tray-cta')).toHaveText('2 exercises, 5 sets')
     await expect.poll(() => page.locator('.tray-pick[data-pick]').evaluateAll((els) => els.map((e) => e.getAttribute('data-pick')))).toEqual(['gym', 'upper', 'lower', 'jug'])

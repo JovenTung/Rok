@@ -36,6 +36,33 @@ function pages(): Plugin {
   }
 }
 
+/**
+ * The front page's code is fetched by the script in index.html, and only for the visitors
+ * who see it (PRD-next Part 5), so returning users never download it. This writes its file
+ * names into that script: the chunk, its CSS and any chunk it shares with the later screens.
+ */
+function frontFiles(): Plugin {
+  return {
+    name: 'rok-front-files',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, ctx) {
+        const files: string[] = []
+        const bundle = ctx.bundle ?? {}
+        const chunk = Object.values(bundle).find((c) => c.type === 'chunk' && c.facadeModuleId?.endsWith('/src/front/FrontPage.tsx'))
+        if (chunk?.type === 'chunk') {
+          files.push(chunk.fileName, ...(chunk.viteMetadata?.importedCss ?? []))
+          for (const name of chunk.imports) {
+            const c = bundle[name]
+            if (c?.type === 'chunk' && !c.isEntry) files.push(name, ...(c.viteMetadata?.importedCss ?? []))
+          }
+        }
+        return html.replace('__ROK_FRONT__', JSON.stringify(files.map((f) => '/' + f)))
+      },
+    },
+  }
+}
+
 export default defineConfig(({ isPreview }) => ({
   // Preview serves /privacy from privacy.html and nothing else as the app, like the host.
   appType: isPreview ? 'mpa' : 'spa',
@@ -43,6 +70,7 @@ export default defineConfig(({ isPreview }) => ({
   plugins: [
     react(),
     pages(),
+    frontFiles(),
     tailwindcss(),
     // Offline and install (PRD F10). The whole app is precached, so opening it never waits
     // for the network. src/app/offline.ts registers the worker and applies an update only
@@ -69,8 +97,9 @@ export default defineConfig(({ isPreview }) => ({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,woff2,png,svg}'],
-        // The same page as index.html, so not needed offline.
-        globIgnores: ['404.html', 'privacy.html'],
+        // The same page as index.html, so not needed offline; and the link preview is for
+        // other sites, not the app.
+        globIgnores: ['404.html', 'privacy.html', 'link-preview.png'],
         navigateFallback: '/index.html',
         // Offline, only the app's own addresses open it. Any other address goes to the host,
         // which answers Page not found with a 404 status.

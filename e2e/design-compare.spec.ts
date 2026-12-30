@@ -1,7 +1,7 @@
 // Diagnostic, not a gate: diffs the home screen against the design PNGs.
 // Run `npm run compare`. Screenshots go to test-results/screens/, diffs to test-results/.
 import { expect, test, type Page } from '@playwright/test'
-import { open } from './helpers'
+import { open, openFront } from './helpers'
 
 async function compare(page: Page, name: string) {
   await page.screenshot({ path: `test-results/screens/${name}`, animations: 'disabled' })
@@ -219,4 +219,37 @@ test('something went wrong', async ({ page }) => {
   await page.evaluate(() => dispatchEvent(new Event('rok:crash')))
   await page.getByRole('heading', { name: 'Something went wrong' }).waitFor()
   await compare(page, 'something-went-wrong.png')
+})
+
+// PRD-next Part 5. The design shows "I already use Rok", which stays hidden until Part 6.
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1'
+
+test.describe('front page on an iPhone', () => {
+  test.use({ userAgent: IPHONE })
+
+  for (const dark of ['', '-dark']) {
+    test(`front page${dark ? ', dark' : ', light'}`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: dark ? 'dark' : 'light' })
+      await openFront(page)
+      await still(page)
+      await compare(page, `front-page${dark}.png`)
+    })
+  }
+
+  test('front page, Add to Home Screen', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'light' })
+    await openFront(page)
+    await page.getByRole('button', { name: 'Add to Home Screen' }).click()
+    await still(page)
+    await compare(page, 'front-page-install.png')
+  })
+})
+
+test('front page on a computer, Gym tapped', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.emulateMedia({ colorScheme: 'light' })
+  await openFront(page)
+  await page.getByRole('button', { name: 'Gym', exact: true }).click()
+  await still(page)
+  await compare(page, 'front-page-computer.png')
 })

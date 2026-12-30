@@ -238,6 +238,9 @@
   background-color: var(--bg);
   transition: transform 0.6s var(--ease), visibility 0.6s;
 }
+.chooser:focus {
+  outline: none;
+}
 .chooser[data-open='false'] {
   transform: translateY(-102%);
   visibility: hidden;
