@@ -8,6 +8,22 @@ export type Sample = 'home' | 'logged' | 'ppl' | 'five' | 'fresh'
  * or with `seed` written to localStorage before the app's first load (not on reloads).
  */
 export async function open(page: Page, opts: { at?: string; sample?: Sample; seed?: Record<string, string> } = {}) {
+  await prepare(page, opts)
+  const q = opts.sample === 'home' ? '?sample' : opts.sample ? `?sample=${opts.sample}` : ''
+  await page.goto('/' + q)
+  await page.locator('.days').waitFor()
+  await page.evaluate(() => document.fonts.ready)
+}
+
+/** Opens the front page (PRD-next Part 5): a new visitor, or anyone with `?welcome`. */
+export async function openFront(page: Page, opts: { at?: string; query?: string; seed?: Record<string, string> } = {}) {
+  await prepare(page, opts)
+  await page.goto('/' + (opts.query ?? ''))
+  await page.locator('.front-page').waitFor()
+  await page.evaluate(() => document.fonts.ready)
+}
+
+async function prepare(page: Page, opts: { at?: string; seed?: Record<string, string> }) {
   await page.clock.setFixedTime(new Date(opts.at ?? '2026-12-29T10:00:00+11:00'))
   if (opts.seed) {
     await page.addInitScript((seed) => {
@@ -16,8 +32,4 @@ export async function open(page: Page, opts: { at?: string; sample?: Sample; see
       sessionStorage.setItem('rok.e2e.seeded', '1')
     }, opts.seed)
   }
-  const q = opts.sample === 'home' ? '?sample' : opts.sample ? `?sample=${opts.sample}` : ''
-  await page.goto('/' + q)
-  await page.locator('.days').waitFor()
-  await page.evaluate(() => document.fonts.ready)
 }

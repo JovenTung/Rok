@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { open } from './helpers'
+import { openFront } from './helpers'
 
 // Runs against the production build (playwright.config.ts), which has the service worker.
 
@@ -9,7 +9,9 @@ const button = (page: Page, label: string) => page.getByRole('button', { name: l
 const offlineReady = (page: Page) => page.evaluate(() => navigator.serviceWorker.ready.then((r) => !!r.active))
 
 test('works offline after the first visit: days, sets and a renamed plate are all there (PRD §8)', async ({ page, context }) => {
-  await open(page)
+  // A new visitor: the front page first (PRD-next Part 5).
+  await openFront(page)
+  await button(page, 'Start using Rok').click()
   await button(page, 'Push, pull, legs').click()
   await page.locator('[data-pick="pull"]').click()
   await page.locator('.tray-cta').click()
@@ -65,19 +67,31 @@ test('/privacy opens on its own without saving anything, and an unknown page is 
   const kept = await page.evaluate(async () => ({ keys: Object.keys(localStorage), dbs: (await indexedDB.databases()).map((d) => d.name) }))
   expect(kept).toEqual({ keys: [], dbs: [] })
   await button(page, 'Open my calendar').click()
-  await expect(page.locator('.days')).toBeVisible()
+  // A new visitor, so the front page first (PRD-next Part 5).
+  await expect(page.locator('.front-page')).toBeVisible()
 
   const missing = await page.request.get('/no-such-page')
   expect(missing.status()).toBe(404)
   await page.goto('/no-such-page')
   await expect(page.getByRole('heading', { name: 'This page doesn’t exist' })).toBeVisible()
   await button(page, 'Open my calendar').click()
-  await expect(page.locator('.days')).toBeVisible()
+  // A new visitor, so the front page first (PRD-next Part 5).
+  await expect(page.locator('.front-page')).toBeVisible()
   expect(new URL(page.url()).pathname).toBe('/')
 })
 
+test('the front page opens offline too, from its own cached code', async ({ page, context }) => {
+  await openFront(page)
+  expect(await offlineReady(page)).toBe(true)
+  await context.setOffline(true)
+  await page.goto('/?welcome')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Load the bar every time you train.')
+  await page.getByRole('button', { name: 'Gym', exact: true }).click()
+  await expect(page.locator('.front-count')).toHaveText('3 gym days, 1 bouldering')
+})
+
 test('installs: manifest, icons and Home Screen tags', async ({ page }) => {
-  await open(page)
+  await openFront(page)
   const manifest = await (await page.request.get('/manifest.webmanifest')).json()
   expect(manifest).toMatchObject({ name: 'Rok', short_name: 'Rok', display: 'standalone', start_url: '/', theme_color: '#e6ecf3' })
   for (const icon of manifest.icons) expect((await page.request.get(icon.src)).status()).toBe(200)
@@ -85,4 +99,23 @@ test('installs: manifest, icons and Home Screen tags', async ({ page }) => {
   expect(await page.locator('link[rel="manifest"]').count()).toBe(1)
   expect((await page.request.get(await page.locator('link[rel="apple-touch-icon"]').getAttribute('href') ?? '')).status()).toBe(200)
   await expect(page.locator('meta[name="apple-mobile-web-app-capable"]')).toHaveAttribute('content', 'yes')
+})
+
+test('link preview: Open Graph and Twitter tags, and the image is served but not cached offline', async ({ page }) => {
+  await openFront(page)
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', 'Rok, a gym and bouldering calendar')
+  const description = 'Log your sets and reps, mark your climbing days, and see your lifts go up.'
+  await expect(page.locator('meta[property="og:description"]')).toHaveAttribute('content', description)
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', description)
+  await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute('content', 'summary_large_image')
+  const image = await page.request.get('/link-preview.png')
+  expect(image.status()).toBe(200)
+  expect(image.headers()['content-type']).toBe('image/png')
+  expect(await offlineReady(page)).toBe(true)
+  const cached = await page.evaluate(async () => {
+    const names = await caches.keys()
+    const urls = (await Promise.all(names.map(async (n) => (await (await caches.open(n)).keys()).map((r) => r.url)))).flat()
+    return { preview: urls.some((u) => u.includes('link-preview')), front: urls.some((u) => /FrontPage-[\w-]+\.js/.test(u)) }
+  })
+  expect(cached).toEqual({ preview: false, front: true })
 })

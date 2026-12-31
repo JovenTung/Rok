@@ -28,6 +28,8 @@ export interface StrongFile {
   sessions: StrongSession[]
   /** Sets with no reps or a negative weight, such as timed or assisted ones. */
   leftOut: number
+  /** Warm-up sets, which Strong marks W. Rok doesn't keep them. */
+  warmUps: number
 }
 
 /** Rows of fields. Quotes may hold the delimiter, doubled quotes and new lines. Blank lines are skipped. */
@@ -98,22 +100,32 @@ export function readStrong(raw: string): StrongFile | null {
   }
   if (c.date < 0 || c.exercise < 0 || c.order < 0 || c.weight < 0 || c.reps < 0) return null
 
+  // Strong writes a duration of 1,000 hours or more with an unquoted comma, so such a row
+  // has extra fields. They all belong to Duration: columns after it are read from the end.
+  const duration = col('duration')
+  const field = (r: string[], i: number) => {
+    const extra = r.length - head.length
+    return (duration >= 0 && extra > 0 && i > duration ? r[i + extra] : r[i]) ?? ''
+  }
+
   const sessions = new Map<string, StrongSession & { next: number }>()
   let leftOut = 0
+  let warmUps = 0
   for (const r of rows.slice(1)) {
-    const order = (r[c.order] ?? '').trim()
+    const order = field(r, c.order).trim()
+    if (/^w$/i.test(order)) warmUps++
     if (!/^\d+$/.test(order)) continue
-    const m = DATE.exec((r[c.date] ?? '').trim())
-    const name = (r[c.exercise] ?? '').trim().replace(/\s+/g, ' ')
+    const m = DATE.exec(field(r, c.date).trim())
+    const name = field(r, c.exercise).trim().replace(/\s+/g, ' ')
     if (!m || !name) continue
-    const kg = number(r[c.weight] ?? '')
-    const reps = number(r[c.reps] ?? '')
+    const kg = number(field(r, c.weight))
+    const reps = number(field(r, c.reps))
     if (!Number.isFinite(kg) || kg < 0 || !Number.isInteger(reps) || reps < 1) {
       leftOut++
       continue
     }
     const [y, mo, d, h = 0, mi = 0, s = 0] = m.slice(1).map((x) => (x === undefined ? undefined : Number(x))) as number[]
-    const workout = c.workout < 0 ? '' : (r[c.workout] ?? '').trim()
+    const workout = c.workout < 0 ? '' : field(r, c.workout).trim()
     const key = `${m[0]}\n${workout}`
     let session = sessions.get(key)
     if (!session) {
@@ -126,7 +138,7 @@ export function readStrong(raw: string): StrongFile | null {
   }
   if (!sessions.size) return null
   const list = [...sessions.values()].map(({ next: _, ...s }) => s).sort((a, b) => a.at - b.at)
-  return { sessions: list, leftOut }
+  return { sessions: list, leftOut, warmUps }
 }
 
 /** Strong names its barbell lifts like "Bench Press (Barbell)". */

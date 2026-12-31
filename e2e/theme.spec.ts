@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { open } from './helpers'
+import { open, openFront } from './helpers'
 
 test('dark phone: theme is set before the page renders, fonts are self-hosted', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' })
@@ -12,7 +12,8 @@ test('dark phone: theme is set before the page renders, fonts are self-hosted', 
       ;(window as unknown as { themeAtLoad: string }).themeAtLoad = document.documentElement.dataset.theme ?? ''
     })
   })
-  await open(page)
+  // A new visitor, so the front page.
+  await openFront(page)
   expect(await page.evaluate(() => (window as unknown as { themeAtLoad: string }).themeAtLoad)).toBe('dark')
   const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor)
   expect(bg).toBe('rgb(21, 27, 39)')

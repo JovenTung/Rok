@@ -99,11 +99,20 @@ export function ImportSheet({ open, onClose }: SheetProps) {
           <p className="sheet-text">
             {count(p.days, 'day')} and {count(p.sets, 'set')}, {dayText(p.first)} to {dayText(p.last)}.
           </p>
-          {(p.byHand > 0 || p.newExercises > 0 || loaded.file.leftOut > 0) && (
+          {(p.byHand > 0 || p.newExercises > 0 || loaded.file.warmUps > 0 || loaded.file.leftOut > 0) && (
             <ul className="imp-notes">
-              {p.byHand > 0 && <li>{count(p.byHand, 'day')} you logged here stay as they are.</li>}
+              {p.byHand > 0 && (
+                <li>
+                  {count(p.byHand, 'day')} you logged here {p.byHand === 1 ? 'stays as it is' : 'stay as they are'}.
+                </li>
+              )}
               {p.newExercises > 0 && <li>{count(p.newExercises, 'new exercise')} will be added.</li>}
-              {loaded.file.leftOut > 0 && <li>{count(loaded.file.leftOut, 'timed or assisted set')} can’t be imported.</li>}
+              {loaded.file.warmUps > 0 && (
+                <li>
+                  {count(loaded.file.warmUps, 'warm-up set')} {loaded.file.warmUps === 1 ? 'is' : 'are'} left out.
+                </li>
+              )}
+              {loaded.file.leftOut > 0 && <li>{count(loaded.file.leftOut, 'set')} with no reps or a weight below 0 can’t be imported.</li>}
             </ul>
           )}
 

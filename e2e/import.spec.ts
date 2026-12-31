@@ -16,6 +16,7 @@ const STRONG = Buffer.from(
       row('2026-11-02 07:10:00', 'Push Day', 'Bench Press (Barbell)', 'Rest Timer', '', ''),
       row('2026-11-02 07:10:00', 'Push Day', 'Lateral Raise', 1, 8, 15),
       row('2026-11-02 07:10:00', 'Push Day', 'Plank', 1, 0, 0, 60),
+      row('2026-11-04 18:30:00', 'Legs', 'Squat (Barbell)', 'W', 20, 10),
       row('2026-11-04 18:30:00', 'Legs', 'Squat (Barbell)', 1, 50, 5),
       row('2026-11-04 18:30:00', 'Legs', 'Squat (Barbell)', 2, 50, 5),
       row('2026-11-06 06:00:00', 'Morning Workout', 'Pull Up', 1, 0, 8),
@@ -50,7 +51,8 @@ test('shows a preview first, then imports with the chosen plates and per-side we
   const s = sheet(page)
   await expect(s).toContainText('3 days and 6 sets, 2 Nov 2026 to 6 Nov 2026.')
   await expect(s).toContainText('3 new exercises will be added.')
-  await expect(s).toContainText('1 timed or assisted set can’t be imported.')
+  await expect(s).toContainText('1 warm-up set is left out.')
+  await expect(s).toContainText('1 set with no reps or a weight below 0 can’t be imported.')
   // Push Day goes to Push by area, Legs by name, and Morning Workout to the first plate.
   const plateOf = (name: string) => s.getByRole('group', { name: new RegExp(`^${name},`) }).locator('[aria-pressed="true"]')
   await expect(plateOf('Push Day')).toHaveText('Push')
@@ -101,7 +103,7 @@ test('importing again leaves days changed by hand alone', async ({ page }) => {
   await expect(page.locator('.tray-cta')).toHaveText('1 exercise, 2 sets')
 
   await choose(page, { name: 'strong.csv', buffer: STRONG })
-  await expect(sheet(page)).toContainText('1 day you logged here stay as they are.')
+  await expect(sheet(page)).toContainText('1 day you logged here stays as it is.')
   await button(page, 'Import 2 days').click()
   await expect(sheet(page)).toContainText('Imported 2 days.')
   await toCalendar(page)

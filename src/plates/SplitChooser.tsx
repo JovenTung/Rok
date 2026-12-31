@@ -9,7 +9,7 @@ import { FlatPlate } from '../tray/Plate'
 export function SplitChooser({ open, onOwn }: { open: boolean; onOwn: () => void }) {
   const repo = repository()
   return (
-    <div className="chooser" data-open={open} role="dialog" aria-modal="true" aria-labelledby="split-title">
+    <div className="chooser" data-open={open} role="dialog" aria-modal="true" aria-labelledby="split-title" tabIndex={-1}>
       <h2 id="split-title" className="font-head text-[32px] leading-[1.12] font-bold tracking-[-0.02em]">
         How do you split your training?
       </h2>
