@@ -108,6 +108,11 @@ test('link preview: Open Graph and Twitter tags, and the image is served but not
   await expect(page.locator('meta[property="og:description"]')).toHaveAttribute('content', description)
   await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', description)
   await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute('content', 'summary_large_image')
+  // Apps that draw the preview need full addresses.
+  await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', 'https://rok-tau.vercel.app/')
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', 'https://rok-tau.vercel.app/link-preview.png')
+  await expect(page.locator('meta[property="og:image:width"]')).toHaveAttribute('content', '1200')
+  await expect(page.locator('meta[property="og:image:height"]')).toHaveAttribute('content', '630')
   const image = await page.request.get('/link-preview.png')
   expect(image.status()).toBe(200)
   expect(image.headers()['content-type']).toBe('image/png')
