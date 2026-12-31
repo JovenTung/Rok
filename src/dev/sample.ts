@@ -212,7 +212,7 @@ async function installWorkouts(days: Record<DateKey, DayLog>, mode: SampleMode) 
   const newest = Math.max(...order.map((e) => e.lastUsedAt ?? 0))
   order.forEach((e, i) => (e.lastUsedAt = newest + (order.length - i) * 60_000))
 
-  const db = await openDB(DB_NAME, 1)
+  const db = await openDB(DB_NAME)
   const tx = db.transaction(['exercises', 'workouts', 'topSets'], 'readwrite')
   await tx.objectStore('exercises').clear()
   for (const e of exercises.values()) void tx.objectStore('exercises').put(e)

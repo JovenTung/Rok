@@ -8,17 +8,19 @@ interface Props {
   title: string
   closeLabel?: string
   onClose: () => void
+  /** Above the split chooser (first open), but under the front page. */
+  top?: boolean
   children: ReactNode
 }
 
-export function Sheet({ open, title, closeLabel = 'Done', onClose, children }: Props) {
+export function Sheet({ open, title, closeLabel = 'Done', onClose, top, children }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (open) ref.current?.focus({ preventScroll: true })
   }, [open])
   return (
     <>
-      <div className="veil" data-open={open} aria-hidden="true" onClick={onClose} />
+      <div className="veil" data-open={open} data-top={top || undefined} aria-hidden="true" onClick={onClose} />
       <div
         ref={ref}
         className="sheet"
@@ -27,6 +29,7 @@ export function Sheet({ open, title, closeLabel = 'Done', onClose, children }: P
         aria-label={title}
         tabIndex={-1}
         data-open={open}
+        data-top={top || undefined}
         onKeyDown={(e) => {
           if (e.key === 'Escape') onClose()
         }}

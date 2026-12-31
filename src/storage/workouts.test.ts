@@ -252,7 +252,7 @@ describe('workout store', () => {
     const writes = s.writes()
     await s.importWorkouts([workout('2026-03-02', { xi1: [set(40, 8), set(42.5, 8)] }), workout('2026-03-04', { squat: [set(50, 5)] })], [mine])
     expect(s.writes()).toBe(writes + 1)
-    expect(s.exercise('xi1')).toEqual(mine)
+    expect(s.exercise('xi1')).toMatchObject(mine)
     expect((await s.load('2026-03-02'))?.items.map((i) => i.exerciseId)).toEqual(['xi1'])
     expect(await s.topSet('squat', '2026-03-02')).toBeUndefined()
     expect(await s.topSet('xi1', '2026-03-02')).toMatchObject({ kg: 42.5 })

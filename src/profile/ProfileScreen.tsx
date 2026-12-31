@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { CONTACT_EMAIL } from '../app/contact'
 import { Frame, ScreenHeader } from '../app/Screen'
-import { useLazySheet } from '../app/Sheet'
+import { Sheet, useLazySheet } from '../app/Sheet'
 import { applyTheme, resolveTheme, systemIsDark } from '../app/theme'
 import type { ScreenProps } from '../app/useScreens'
 import { Barbell } from '../barbell/Barbell'
@@ -11,13 +11,14 @@ import { activePlates } from '../storage/plates'
 import { repository } from '../storage/repository'
 import type { ThemeSetting } from '../storage/types'
 import type { WorkoutStore } from '../storage/workouts'
+import { agoText, backupOf, canSync, hasSession, liveSync, loadSync, type Backup, type Live } from '../sync/status'
 import { BackupSheet } from './BackupSheet'
 import { eachLine, lifetime, totalsLine } from './lifetime'
 import '../styles/profile.css'
 
-// Profile (PRD-next Part 4; design/screens/profile-no-account.png). Opens from the person
-// icon on the calendar. Sign out and Delete account come with online backup (Part 6);
-// until then there's no account, so "Delete my training" shows instead.
+// Profile (PRD-next Part 4 and Part 6; design/screens/profile.png, profile-no-account.png).
+// Opens from the person icon on the calendar. Signed in, the email shows under the name and
+// the footer has Sign out and Delete account; otherwise "Delete my training".
 
 interface Data {
   store: WorkoutStore | null
@@ -67,6 +68,15 @@ function Row({ name, onClick, href, children }: { name: string; onClick?: () => 
 
 const FEEDBACK = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(`Rok feedback, version ${__APP_VERSION__}`)}`
 
+/** What the Backup row says at its right (profile.png, profile-no-account.png). */
+export function backupValue(state: Backup, live: Live, backedUpAt: number | undefined, now: number): string | null {
+  if (state === 'off') return 'Off'
+  if (state === 'ended') return 'Sign in again'
+  if (state !== 'on') return null
+  if (live.failed && live.waiting > 0) return `${live.waiting} waiting`
+  return backedUpAt === undefined ? null : agoText(backedUpAt, now)
+}
+
 export function Screen({ open, covered, blocked, data, nav }: ScreenProps<Data>) {
   const repo = repository()
   const days = useSyncExternalStore(repo.subscribe, repo.getDays)
@@ -84,7 +94,35 @@ export function Screen({ open, covered, blocked, data, nav }: ScreenProps<Data>)
   const backup = useState(false)
   const importing = useLazySheet(() => import('../import/ImportSheet').then((m) => m.ImportSheet))
   const deleting = useLazySheet(() => import('./DeleteSheet').then((m) => m.DeleteSheet))
-  const sheetOpen = backup[0] || importing.open || deleting.open
+
+  const live = useSyncExternalStore(liveSync.subscribe, liveSync.get)
+  const state = backupOf(days.sync, hasSession(), live.ended)
+  const signedIn = canSync && !!days.sync?.signedIn
+  // Signing out sends what's waiting first; anything that can't go is asked about.
+  const [leaving, setLeaving] = useState<'sending' | number | null>(null)
+  const signOut = async () => {
+    if (leaving !== null) return
+    setLeaving('sending')
+    try {
+      const c = (await loadSync()).controller()
+      const left = await c.beforeSignOut()
+      if (left > 0) return setLeaving(left)
+      await c.signOut()
+    } catch (err) {
+      console.warn('Rok: could not sign out', err)
+    }
+    setLeaving(null)
+  }
+  const signOutAnyway = async () => {
+    try {
+      await (await loadSync()).controller().signOut()
+    } catch (err) {
+      console.warn('Rok: could not sign out', err)
+    }
+    setLeaving(null)
+  }
+  const asking = typeof leaving === 'number'
+  const sheetOpen = backup[0] || importing.open || deleting.open || asking
 
   const setTheme = (t: ThemeSetting) => {
     repo.setThemeSetting(t)
@@ -119,7 +157,7 @@ export function Screen({ open, covered, blocked, data, nav }: ScreenProps<Data>)
                 if (e.key === 'Enter') e.currentTarget.blur()
               }}
             />
-            <span className="profile-where">Saved on this phone only</span>
+            <span className="profile-where">{signedIn && days.sync?.email ? days.sync.email : 'Saved on this phone only'}</span>
           </span>
         </div>
         <div className="profile-bar">
@@ -138,7 +176,9 @@ export function Screen({ open, covered, blocked, data, nav }: ScreenProps<Data>)
           <Row name="Exercises" onClick={() => nav.push('exercises')}>
             {exercises}
           </Row>
-          <Row name="Backup" onClick={() => backup[1](true)} />
+          <Row name="Backup" onClick={() => backup[1](true)}>
+            {backupValue(state, live, days.sync?.backedUpAt, Date.now())}
+          </Row>
           <Row name="Import from Strong" onClick={importing.show} />
           <div className="profile-row">
             <span id="appearance" className="profile-row-name">
@@ -155,13 +195,41 @@ export function Screen({ open, covered, blocked, data, nav }: ScreenProps<Data>)
           <Row name="Privacy" onClick={() => nav.push('privacy')} />
           <Row name="Send feedback" href={FEEDBACK} />
           <div className="profile-foot">
-            <button type="button" className="press profile-quiet" onClick={deleting.show}>
-              Delete my training
-            </button>
+            {signedIn ? (
+              <>
+                <button type="button" className="press profile-quiet" disabled={leaving === 'sending'} onClick={signOut}>
+                  {leaving === 'sending' ? 'Signing out…' : 'Sign out'}
+                </button>
+                <button type="button" className="press profile-quiet" onClick={deleting.show}>
+                  Delete account
+                </button>
+              </>
+            ) : (
+              <button type="button" className="press profile-quiet" onClick={deleting.show}>
+                Delete my training
+              </button>
+            )}
           </div>
         </div>
       </Frame>
-      <BackupSheet open={backup[0]} onClose={() => backup[1](false)} />
+      <BackupSheet
+        open={backup[0]}
+        onClose={() => backup[1](false)}
+        onPrivacy={() => {
+          backup[1](false)
+          nav.push('privacy')
+        }}
+      />
+      <Sheet open={asking} title="Sign out anyway?" closeLabel="Cancel" onClose={() => setLeaving(null)}>
+        <p className="sheet-text">
+          {asking && `${leaving} ${leaving === 1 ? "change isn't" : "changes aren't"} backed up yet. They stay on this phone.`}
+        </p>
+        <div className="chips">
+          <button type="button" className="press chip chip-ink" onClick={signOutAnyway}>
+            Sign out
+          </button>
+        </div>
+      </Sheet>
       {importing.node}
       {deleting.node}
     </>

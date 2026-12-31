@@ -1,6 +1,7 @@
 // Diagnostic, not a gate: diffs the home screen against the design PNGs.
 // Run `npm run compare`. Screenshots go to test-results/screens/, diffs to test-results/.
 import { expect, test, type Page } from '@playwright/test'
+import { FakeSupabase } from './fakeSupabase'
 import { open, openFront } from './helpers'
 
 async function compare(page: Page, name: string) {
@@ -135,9 +136,9 @@ test('progress, nothing to chart yet', async ({ page }) => {
   await compare(page, 'progress-empty.png')
 })
 
-// PRD-next Part 4. The sample has no name and there's no account yet, so profile.png and
-// profile-dark.png differ where they show a name, an email and Backup's "Just now";
-// profile-no-account.png is the one this part matches.
+// PRD-next Parts 4 and 6. profile-no-account.png is the sample as it is; profile.png,
+// profile-dark.png and delete-account.png are signed in (to e2e/fakeSupabase.ts) as
+// you@example.com, with the name Joven.
 async function openProfile(page: Page) {
   await page.getByRole('button', { name: 'Profile', exact: true }).click()
   await page.locator('.profile[data-open="true"]').waitFor()
@@ -147,9 +148,32 @@ const tap = async (page: Page, name: string | RegExp) => {
   await page.getByRole('button', { name, exact: typeof name === 'string' }).first().click()
   await still(page)
 }
+const backupSheet = (page: Page) => page.locator('.sheet[data-open="true"]')
+
+/** Signs in from the Backup sheet that's open, and waits for the first backup. */
+async function signIn(page: Page, code = '123456') {
+  await backupSheet(page).getByLabel('Email address').fill('you@example.com')
+  await backupSheet(page).getByRole('button', { name: 'Email me a code' }).click()
+  await backupSheet(page).getByLabel('6-digit code').fill(code)
+  if (code === '123456') await expect(backupSheet(page)).toContainText('Backed up just now')
+  await still(page)
+}
+
+async function signedInProfile(page: Page) {
+  await new FakeSupabase().attach(page)
+  await open(page, { sample: 'home' })
+  await openProfile(page)
+  await tap(page, /^Backup/)
+  await signIn(page)
+  await tap(page, 'Done')
+  await page.getByLabel('Your name').fill('Joven')
+  await page.getByLabel('Your name').blur()
+  await still(page)
+}
 
 test('profile, no account', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' })
+  await new FakeSupabase().attach(page)
   await open(page, { sample: 'home' })
   await openProfile(page)
   await compare(page, 'profile-no-account.png')
@@ -157,26 +181,56 @@ test('profile, no account', async ({ page }) => {
 
 test('profile, light', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' })
-  await open(page, { sample: 'home' })
-  await openProfile(page)
+  await signedInProfile(page)
   await compare(page, 'profile.png')
 })
 
 test('profile, dark', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' })
-  await open(page, { sample: 'home' })
-  await openProfile(page)
+  await signedInProfile(page)
   await page.getByRole('group', { name: 'Appearance' }).getByRole('button', { name: 'Dark' }).click()
   await still(page)
   await compare(page, 'profile-dark.png')
 })
 
-test('delete my training', async ({ page }) => {
+test('delete account', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' })
-  await open(page, { sample: 'home' })
-  await openProfile(page)
-  await tap(page, 'Delete my training')
+  await signedInProfile(page)
+  await tap(page, 'Delete account')
   await compare(page, 'delete-account.png')
+})
+
+// The Backup sheet over the calendar, as the images show it (dev ?backup); in the app it
+// opens from the profile, and over the split chooser on first open.
+async function openBackup(page: Page, scheme: 'light' | 'dark' = 'light') {
+  await page.emulateMedia({ colorScheme: scheme })
+  await new FakeSupabase().attach(page)
+  await open(page, { sample: 'home', query: 'backup' })
+  await backupSheet(page).waitFor()
+  await still(page)
+}
+
+test('backup, signed out', async ({ page }) => {
+  await openBackup(page)
+  await compare(page, 'backup-signed-out.png')
+})
+
+test('backup, code', async ({ page }) => {
+  await openBackup(page)
+  await signIn(page, '4071')
+  await compare(page, 'backup-code.png')
+})
+
+test('backup, signed in', async ({ page }) => {
+  await openBackup(page)
+  await signIn(page)
+  await compare(page, 'backup-signed-in.png')
+})
+
+test('backup, signed in, dark', async ({ page }) => {
+  await openBackup(page, 'dark')
+  await signIn(page)
+  await compare(page, 'backup-signed-in-dark.png')
 })
 
 test('exercises', async ({ page }) => {

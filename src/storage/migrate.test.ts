@@ -146,4 +146,32 @@ describe('toV2', () => {
     const store: DayStore = { ...emptyStore(), days: days as DayStore['days'], settings: { theme: 'light', splitChosen: true } }
     expect(toV2(store)).toEqual(store)
   })
+
+  it('keeps the online backup notes kept with the days, checked', () => {
+    const sync = {
+      outbox: { 'day:2026-12-29': 5, plates: 6, name: 7, 'day:junk': 8, other: 9, 'day:2026-12-30': 'x' },
+      platesAt: 6,
+      owner: 'user-1',
+      email: 'a@b.co',
+      cursors: { days: '2026-12-30T10:00:00.123456+00:00', plates: 7, workouts: 'x' },
+      backedUpAt: 10,
+      signedIn: true,
+      seen: 11,
+      extra: true,
+    }
+    const store = toV2({ version: 2, types: [], days: {}, settings: {}, sync })!
+    expect(store.sync).toEqual({
+      outbox: { 'day:2026-12-29': 5, plates: 6, name: 7 },
+      platesAt: 6,
+      owner: 'user-1',
+      email: 'a@b.co',
+      cursors: { days: '2026-12-30T10:00:00.123456+00:00' },
+      backedUpAt: 10,
+      signedIn: true,
+      seen: 11,
+    })
+    expect(toV2(store)).toEqual(store)
+    expect(toV2({ version: 2, types: [], days: {}, settings: {}, sync: { outbox: {}, signedIn: 'yes', seen: 'x' } })!.sync).toEqual({ outbox: {} })
+    expect(toV2({ version: 2, types: [], days: {}, settings: {}, sync: 'x' })!.sync).toBeUndefined()
+  })
 })

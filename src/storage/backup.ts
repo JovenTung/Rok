@@ -1,11 +1,11 @@
 import { countsOf, plural } from '../workout/counts'
-import { MAX_EXERCISE_NAME } from '../workout/suggest'
 import { BACKUP_VERSION } from './exportFile'
 import { toV2 } from './migrate'
-import { AREAS } from './plates'
 import type { Repository } from './repository'
 import { SEED_EXERCISES } from './seedExercises'
-import type { Area, DayStore, Exercise, SetCounts, SetEntry, Workout, WorkoutItem } from './types'
+import { stamp } from './stamp'
+import type { DayStore, Exercise, SetCounts, Workout } from './types'
+import { isDateKey, isNumber, isRecord, toExercise, toItems } from './validate'
 
 // Backup (PRD F11): everything in one JSON file, and back. Loaded only when Export or
 // Import is tapped. Restoring replaces everything on the phone.
@@ -29,39 +29,28 @@ export interface Restore {
   workouts: Workout[] | null
 }
 
-const isRecord = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x)
-const isNumber = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x)
-const DATE = /^\d{4}-\d{2}-\d{2}$/
-
-
-function exercise(x: unknown): Exercise | null {
-  if (!isRecord(x) || typeof x.id !== 'string' || !x.id || typeof x.name !== 'string' || !x.name.trim()) return null
-  return {
-    id: x.id,
-    name: x.name.trim().slice(0, MAX_EXERCISE_NAME),
-    types: Array.isArray(x.types) ? x.types.filter((t): t is string => typeof t === 'string') : [],
-    area: AREAS.includes(x.area as Area) ? (x.area as Area) : null,
-    step: isNumber(x.step) && x.step > 0 ? x.step : 2.5,
-    lastUsedAt: isNumber(x.lastUsedAt) ? x.lastUsedAt : null,
-    ...(x.deleted === true ? { deleted: true as const } : {}),
-  }
-}
-
-function set(x: unknown): SetEntry | null {
-  if (!isRecord(x) || typeof x.id !== 'string' || !isNumber(x.kg) || x.kg < 0 || !Number.isInteger(x.reps) || (x.reps as number) < 1) return null
-  return { id: x.id, kg: x.kg, reps: x.reps as number, at: isNumber(x.at) ? x.at : 0 }
-}
-
 function workout(x: unknown, known: (id: string) => boolean): Workout | null {
-  if (!isRecord(x) || typeof x.date !== 'string' || !DATE.test(x.date) || !Array.isArray(x.items)) return null
-  const items: WorkoutItem[] = []
-  for (const i of x.items) {
-    if (!isRecord(i) || typeof i.exerciseId !== 'string' || !known(i.exerciseId) || items.some((o) => o.exerciseId === i.exerciseId)) continue
-    const sets = (Array.isArray(i.sets) ? i.sets : []).map(set).filter((s): s is SetEntry => s !== null)
-    items.push({ exerciseId: i.exerciseId, sets })
-  }
-  if (!items.some((i) => i.sets.length)) return null
+  if (!isRecord(x) || !isDateKey(x.date)) return null
+  const items = toItems(x.items, known)
+  if (!items?.some((i) => i.sets.length)) return null
   return { date: x.date, items, updatedAt: isNumber(x.updatedAt) ? x.updatedAt : 0 }
+}
+
+function restamped(r: Restore): Restore {
+  const days: DayStore['days'] = {}
+  for (const [k, d] of Object.entries(r.days.days)) days[k] = { ...d, updatedAt: stamp() }
+  return {
+    days: { ...r.days, days },
+    exercises: r.exercises && r.exercises.map((e) => ({ ...e, updatedAt: stamp() })),
+    workouts: r.workouts && r.workouts.map((w) => ({ ...w, updatedAt: stamp() })),
+  }
+}
+
+/** A file's online backup notes belong to the phone that wrote it. */
+function withoutSync(store: DayStore | null): DayStore | null {
+  if (!store) return null
+  const { sync: _, ...rest } = store
+  return rest
 }
 
 /** Reads a backup file, or a bare day store, checking every entry. Null if it isn't Rok's. */
@@ -74,16 +63,16 @@ export function parseBackup(text: string): Restore | null {
   }
   if (!isRecord(x)) return null
   if (x.app === undefined && 'version' in x) {
-    const days = toV2(x)
+    const days = withoutSync(toV2(x))
     return days && { days, exercises: null, workouts: null }
   }
   if (x.app !== 'rok' || !isNumber(x.backup) || x.backup > BACKUP_VERSION) return null
-  const days = toV2(x.days)
+  const days = withoutSync(toV2(x.days))
   if (!days) return null
 
   const exercises: Exercise[] = []
   for (const e of Array.isArray(x.exercises) ? x.exercises : []) {
-    const ok = exercise(e)
+    const ok = toExercise(e)
     if (ok && !exercises.some((o) => o.id === ok.id)) exercises.push(ok)
   }
   // A set for a built-in exercise the file left out brings that exercise back.
@@ -108,8 +97,19 @@ export function backupSummary(r: Restore): string {
   return r.workouts ? `${days} and ${plural(r.workouts.length, 'workout')}` : days
 }
 
-/** Replaces everything on the phone with the backup, saving each part straight away. */
-export async function restoreBackup(repo: Repository, r: Restore): Promise<void> {
+/**
+ * Replaces everything on the phone with the backup, saving each part straight away.
+ * On a phone signed in to an account, every restored record counts as changed now, so the
+ * backup also replaces what's online. A phone never signed in keeps each record's own
+ * time, so its first sign-in keeps whichever version is newer. A phone signed out of its
+ * account is no longer linked to it after a restore, so it's like one never signed in:
+ * signing in again merges, and nothing online is lost.
+ */
+export async function restoreBackup(repo: Repository, given: Restore): Promise<void> {
+  const sync = repo.getDays().sync
+  // (The first sign-in's merge starts the workouts' sync notes again too.)
+  if (sync?.owner && !sync.signedIn) repo.updateSync((s) => ({ outbox: {}, ...(s.email ? { email: s.email } : {}), ...(s.platesAt ? { platesAt: s.platesAt } : {}), ...(s.seen ? { seen: s.seen } : {}) }))
+  const r = sync?.owner && sync.signedIn ? restamped(given) : given
   if (r.exercises && r.workouts) {
     await (await repo.workouts()).replaceAll(r.exercises, r.workouts)
     const counts: SetCounts = {}

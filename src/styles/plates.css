@@ -282,6 +282,16 @@
   font-weight: 600;
   font-size: 17px;
 }
+/* With "I already use Rok" under it (choose-split.png), both are a little shorter. */
+.chooser-own:has(+ .chooser-sign-in),
+.chooser-sign-in {
+  height: 49px;
+}
+.chooser-sign-in {
+  flex: none;
+  font-weight: 600;
+  font-size: 17px;
+}
 @media (max-height: 700px) {
   .chooser {
     padding-top: max(40px, calc(env(safe-area-inset-top) + 16px));

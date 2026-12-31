@@ -6,7 +6,7 @@ import { backupName, backupSummary, backupText, parseBackup, restoreBackup } fro
 import { readParts } from './exportFile'
 import { STORE_KEY } from './days'
 import { createRepository } from './repository'
-import type { Workout } from './types'
+import type { DayStore, Workout } from './types'
 
 const K = '2026-12-29'
 
@@ -51,16 +51,65 @@ describe('backup', () => {
     const restore = parseBackup(text)!
     expect(backupSummary(restore)).toBe('2 gym days and 1 workout')
     await restoreBackup(b, restore)
-    expect(b.getDays()).toEqual(a.getDays())
+    const training = ({ sync: _, ...rest }: DayStore) => rest
+    expect(backup.days.sync).toBeUndefined()
+    expect(training(b.getDays())).toEqual(training(a.getDays()))
     expect(b.getDays().types.find((t) => t.id === 'lower')?.archived).toBe(true)
     expect(b.getSetCounts()).toEqual({ [K]: [2, 3] })
     // Written straight away, not after the next frame.
-    expect(JSON.parse(storage.getItem(STORE_KEY)!)).toEqual(a.getDays())
+    expect(training(JSON.parse(storage.getItem(STORE_KEY)!))).toEqual(training(a.getDays()))
     expect(JSON.parse(storage.getItem('rok.sets')!)).toEqual({ [K]: [2, 3] })
     const restored = await b.workouts()
     expect(await restored.load(K)).toEqual(await store.load(K))
     expect(restored.exercise(hack.id)?.name).toBe('Hack squat')
     expect(await restored.bestBefore('bench-press', '2026-12-30')).toBe(62.5)
+  })
+
+  it('on a phone signed in to an account, a restore counts as a change made now, so it wins online too', async () => {
+    const a = fresh().repo
+    a.tapGym(K, 'upper')
+    await a.saveWorkout(workout(K, { 'bench-press': [[60, 8]] }), 'upper', ['bench-press'])
+    const text = backupText(a.getDays(), await readParts(), 1234)
+    const file = parseBackup(text)!
+
+    globalThis.indexedDB = new IDBFactory()
+    const { repo: b } = fresh()
+    b.updateSync((s) => ({ ...s, owner: 'user-1', signedIn: true }))
+    await restoreBackup(b, file)
+    expect(b.getDays().days[K].updatedAt).toBeGreaterThan(file.days.days[K].updatedAt)
+    expect(b.getDays().sync?.owner).toBe('user-1')
+    expect(b.getDays().sync?.outbox[`day:${K}`]).toBeGreaterThan(0)
+    const restored = await b.workouts()
+    expect((await restored.load(K))!.updatedAt).toBeGreaterThan(file.workouts![0].updatedAt)
+    expect(restored.exercise('bench-press')!.updatedAt).toBeGreaterThan(file.exercises!.find((e) => e.id === 'bench-press')!.updatedAt ?? 0)
+    expect((await restored.pending()).map((p) => p.key)).toContain(`workout:${K}`)
+  })
+
+  it('on a phone signed out of its account, a restore unlinks it and keeps each record\'s own time', async () => {
+    const a = fresh().repo
+    a.tapGym(K, 'upper')
+    await a.saveWorkout(workout(K, { 'bench-press': [[60, 8]] }), 'upper', ['bench-press'])
+    const file = parseBackup(backupText(a.getDays(), await readParts(), 1234))!
+
+    globalThis.indexedDB = new IDBFactory()
+    const { repo: b } = fresh()
+    b.updateSync((s) => ({ ...s, owner: 'user-1', email: 'me@example.com', signedIn: false, outbox: { 'day:2026-12-01': 5 } }))
+    await restoreBackup(b, file)
+    expect(b.getDays().days[K].updatedAt).toBe(file.days.days[K].updatedAt)
+    expect((await (await b.workouts()).load(K))!.updatedAt).toBe(file.workouts![0].updatedAt)
+    expect(b.getDays().sync).not.toHaveProperty('owner')
+    expect(b.getDays().sync).toMatchObject({ email: 'me@example.com' })
+  })
+
+  it('on a phone never signed in, a restore keeps each record\'s own time', async () => {
+    const a = fresh().repo
+    a.tapGym(K, 'upper')
+    const at = a.getDays().days[K].updatedAt
+    const text = backupText(a.getDays(), await readParts(), 1234)
+    globalThis.indexedDB = new IDBFactory()
+    const { repo: b } = fresh()
+    await restoreBackup(b, parseBackup(text)!)
+    expect(b.getDays().days[K].updatedAt).toBe(at)
   })
 
   it('runs a version 1 backup through the same migration as the app', () => {

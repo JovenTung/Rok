@@ -7,10 +7,10 @@ export type Sample = 'home' | 'logged' | 'ppl' | 'five' | 'fresh'
  * Fix the clock (timers keep running) and open Rok, optionally with the dev sample data,
  * or with `seed` written to localStorage before the app's first load (not on reloads).
  */
-export async function open(page: Page, opts: { at?: string; sample?: Sample; seed?: Record<string, string> } = {}) {
+export async function open(page: Page, opts: { at?: string; sample?: Sample; seed?: Record<string, string>; query?: string } = {}) {
   await prepare(page, opts)
   const q = opts.sample === 'home' ? '?sample' : opts.sample ? `?sample=${opts.sample}` : ''
-  await page.goto('/' + q)
+  await page.goto('/' + q + (opts.query ? (q ? '&' : '?') + opts.query : ''))
   await page.locator('.days').waitFor()
   await page.evaluate(() => document.fonts.ready)
 }

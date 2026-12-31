@@ -1,15 +1,17 @@
 import { SPLITS } from '../storage/plates'
 import { repository } from '../storage/repository'
+import { canSync } from '../sync/status'
 import { FlatPlate } from '../tray/Plate'
 
 /**
  * First open, before anything is logged: pick how you split your training. One tap
- * sets the plates and slides this away; "Set up my own" opens the plates sheet.
+ * sets the plates and slides this away; "Set up my own" opens the plates sheet; "I already
+ * use Rok" opens the Backup sheet to sign in (when the app was built with online backup).
  */
-export function SplitChooser({ open, onOwn }: { open: boolean; onOwn: () => void }) {
+export function SplitChooser({ open, covered, onOwn, onSignIn }: { open: boolean; covered?: boolean; onOwn: () => void; onSignIn: () => void }) {
   const repo = repository()
   return (
-    <div className="chooser" data-open={open} role="dialog" aria-modal="true" aria-labelledby="split-title" tabIndex={-1}>
+    <div className="chooser" data-open={open} inert={covered} role="dialog" aria-modal="true" aria-labelledby="split-title" tabIndex={-1}>
       <h2 id="split-title" className="font-head text-[32px] leading-[1.12] font-bold tracking-[-0.02em]">
         How do you split your training?
       </h2>
@@ -31,6 +33,11 @@ export function SplitChooser({ open, onOwn }: { open: boolean; onOwn: () => void
       <button type="button" className="press chooser-own" onClick={onOwn}>
         Set up my own
       </button>
+      {canSync && (
+        <button type="button" className="press chooser-sign-in" onClick={onSignIn}>
+          I already use Rok
+        </button>
+      )}
     </div>
   )
 }

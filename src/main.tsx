@@ -4,6 +4,7 @@ import { App } from './app/App'
 import { CrashBoundary, CrashScreen, NotFound } from './app/Crash'
 import { startOffline } from './app/offline'
 import { repository } from './storage/repository'
+import { startSyncAfterPaint } from './sync/status'
 import './styles/app.css'
 
 async function boot() {
@@ -22,8 +23,13 @@ async function boot() {
       const { installSample } = await import('./dev/sample')
       await installSample(mode)
       params.delete('sample')
-      history.replaceState(null, '', location.pathname + (params.size ? `?${params}` : ''))
     }
+    // Dev only: ?backup opens the Backup sheet over the calendar, as design/screens/backup-*.png show it.
+    if (params.has('backup')) {
+      ;(await import('./app/signIn')).askSignIn()
+      params.delete('backup')
+    }
+    history.replaceState(null, '', location.pathname + (params.size ? `?${params}` : ''))
     DevCrash = (await import('./dev/crash')).DevCrash
   }
   if (import.meta.env.PROD) startOffline(repository())
@@ -50,6 +56,8 @@ async function boot() {
 
   // Load (and migrate) the day store before the first render, so the first frame is right.
   repository().getDays()
+  // A phone that backs up online loads that code once the calendar is on screen.
+  startSyncAfterPaint(repository())
   const app = (
     <>
       <App />

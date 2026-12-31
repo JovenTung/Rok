@@ -40,7 +40,7 @@ test('a new visitor sees the front page, and after choosing a split and reloadin
   await expect(front(page)).toContainText('Rok is a training calendar for the gym and the climbing wall. Log your sets and reps, and see your lifts go up.')
   // On a computer the main button starts here, so there's no second way to do the same.
   await expect(button(page, 'Use it in this browser')).toHaveCount(0)
-  await expect(button(page, 'I already use Rok')).toHaveCount(0)
+  await expect(button(page, 'I already use Rok')).toHaveCount(1)
   await button(page, 'Start using Rok').click()
   await expect(chooser(page)).toBeVisible()
   await expect(front(page)).toHaveCount(0)
@@ -189,11 +189,12 @@ test.describe('on an iPhone', () => {
     const y = box.y + box.height / 2
     await page.mouse.click(x, y)
     await page.waitForTimeout(150)
-    // Under the finger by now: the chooser's own button.
-    expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.textContent, [x, y])).toBe('Set up my own')
+    // Under the finger by now: one of the chooser's own buttons (I already use Rok, with online backup).
+    expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.textContent, [x, y])).toBe('I already use Rok')
     await page.mouse.click(x, y)
     await page.waitForTimeout(700)
     await expect(chooser(page)).toBeVisible()
+    await expect(page.getByRole('dialog', { name: 'Backup' })).toBeHidden()
     expect(await page.evaluate(() => localStorage.getItem('rok.days'))).toBeNull()
     // A tap after that, or anywhere else, goes through as usual.
     await button(page, 'Push, pull, legs').click()

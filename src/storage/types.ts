@@ -26,6 +26,28 @@ export interface DayStore {
   days: Record<DateKey, DayLog>
   /** `name` is the optional name on the profile. */
   settings: { theme: ThemeSetting; splitChosen: boolean; name?: string }
+  /** Online backup bookkeeping, saved in the same write as the days so a change and its note can't come apart. */
+  sync?: DaySync
+}
+
+/** What the online backup needs to keep next to the days. Never part of a backup file. */
+export interface DaySync {
+  /** Changes not yet backed up: 'day:YYYY-MM-DD', 'plates' or 'name', to the stamp of the latest change. */
+  outbox: Record<string, number>
+  /** When the plates last changed on this phone. */
+  platesAt?: number
+  /** The account this phone's training belongs to, once merged with it. Kept after signing out. */
+  owner?: string
+  /** That account's email. Kept after signing out, so the same person signing in again is recognised. */
+  email?: string
+  /** Signed in to `owner`: backing up. Off after signing out; still on when the sign-in ends by itself. */
+  signedIn?: boolean
+  /** The last synced_at received, exactly as the server sent it. */
+  cursors?: { days?: string; plates?: string }
+  /** When a sync last finished. */
+  backedUpAt?: number
+  /** The newest change time received from online: every change here is stamped later than it. */
+  seen?: number
 }
 
 // IndexedDB (PRD §6). The workout has no session type: that lives on the day.
@@ -38,6 +60,8 @@ export interface Exercise {
   lastUsedAt: number | null
   /** Hidden from lists and suggestions; sets already logged stay in their workouts. */
   deleted?: true
+  /** When it last changed on any phone; missing on exercises from before sync. */
+  updatedAt?: number
 }
 export interface SetEntry {
   id: string

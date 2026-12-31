@@ -1,5 +1,5 @@
 import { AREAS, COLOUR_ORDER, MAX_NAME, MAX_PLATES, defaultTypes } from './plates'
-import type { Area, DayStore, PlateColour, SessionType, ThemeSetting } from './types'
+import type { Area, DaySync, DayStore, PlateColour, SessionType, ThemeSetting } from './types'
 
 // Day store versions. Version 1 had the three fixed types gym, upper and lower on each
 // day. Version 2 adds the user's plates (`types`) and keeps those three ids, so every
@@ -14,7 +14,8 @@ export const MAX_PERSON_NAME = 24
 
 const isRecord = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x)
 
-function plates(raw: unknown): SessionType[] {
+/** A checked plate list: unusable entries dropped, at most five active, each in its own colour. */
+export function toPlates(raw: unknown): SessionType[] {
   const out: SessionType[] = []
   for (const t of Array.isArray(raw) ? raw : []) {
     if (!isRecord(t) || typeof t.id !== 'string' || !t.id || out.some((x) => x.id === t.id)) continue
@@ -39,6 +40,29 @@ function plates(raw: unknown): SessionType[] {
   return out
 }
 
+const OUTBOX_KEY = /^(day:\d{4}-\d{2}-\d{2}|plates|name)$/
+const isTime = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x)
+const text = (x: unknown) => (typeof x === 'string' && x ? x : undefined)
+
+/** The online backup notes kept with the days, checked; anything unusable is left out. */
+function toSync(x: unknown): DaySync | undefined {
+  if (!isRecord(x)) return undefined
+  const outbox: Record<string, number> = {}
+  if (isRecord(x.outbox)) for (const [k, v] of Object.entries(x.outbox)) if (OUTBOX_KEY.test(k) && isTime(v)) outbox[k] = v
+  const c = isRecord(x.cursors) ? x.cursors : {}
+  const cursors = { ...(text(c.days) ? { days: text(c.days) } : {}), ...(text(c.plates) ? { plates: text(c.plates) } : {}) }
+  return {
+    outbox,
+    ...(isTime(x.platesAt) ? { platesAt: x.platesAt } : {}),
+    ...(text(x.owner) ? { owner: text(x.owner) } : {}),
+    ...(text(x.email) ? { email: text(x.email) } : {}),
+    ...(x.signedIn === true ? { signedIn: true } : {}),
+    ...(Object.keys(cursors).length ? { cursors } : {}),
+    ...(isTime(x.backedUpAt) ? { backedUpAt: x.backedUpAt } : {}),
+    ...(isTime(x.seen) ? { seen: x.seen } : {}),
+  }
+}
+
 /**
  * Turns stored data of any known version into a valid version 2 store, or null if it
  * isn't day store data at all. The days object is passed through as it is. Running it
@@ -53,5 +77,6 @@ export function toV2(x: unknown): DayStore | null {
   if (x.version === 1) return { version: 2, types: defaultTypes(), days, settings: { theme, splitChosen: logged } }
   const splitChosen = typeof settings.splitChosen === 'boolean' ? settings.splitChosen : logged
   const name = typeof settings.name === 'string' ? settings.name.trim().slice(0, MAX_PERSON_NAME) : ''
-  return { version: 2, types: plates(x.types), days, settings: name ? { theme, splitChosen, name } : { theme, splitChosen } }
+  const sync = toSync(x.sync)
+  return { version: 2, types: toPlates(x.types), days, settings: name ? { theme, splitChosen, name } : { theme, splitChosen }, ...(sync ? { sync } : {}) }
 }

@@ -329,3 +329,14 @@
   width: 24px;
   height: 74px;
 }
+
+/* "I already use Rok" (PRD-next Part 5): on a phone, on the right under the main button; on a
+   computer, top right. */
+.front-sign-in {
+  margin-left: auto;
+}
+[data-layout='computer'] .front-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}

@@ -5,6 +5,11 @@ import { addExercise, deleteSet, editSet, logSet, moveExercise, pruneEmpty, remo
 const empty: Workout = { date: '2026-12-29', items: [], updatedAt: 0 }
 
 describe('workout edits', () => {
+  it('an edit is always later than the version it changes, even if this clock is behind', () => {
+    const received: Workout = { date: '2026-12-29', items: [{ exerciseId: 'a', sets: [] }], updatedAt: 5000 }
+    expect(logSet(received, 'a', { kg: 20, reps: 10 }, 's1', 4000).updatedAt).toBe(5001)
+    expect(moveExercise(addExercise(received, 'b', 4000), 1, 0, 4000).updatedAt).toBe(5002)
+  })
   it('adds an exercise once, at the end', () => {
     const w = addExercise(addExercise(empty, 'a', 1), 'b', 2)
     expect(w.items.map((i) => i.exerciseId)).toEqual(['a', 'b'])

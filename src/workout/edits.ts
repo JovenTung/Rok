@@ -4,8 +4,9 @@ import type { Aim } from './prefill'
 // Pure edits to one workout. Each returns a new workout and leaves the old one alone,
 // so the screen can show the change at once and the store can save exactly that.
 
+/** Later than the version it changes, even when this phone's clock is behind the one that made it. */
 function withItems(w: Workout, items: WorkoutItem[], now: number): Workout {
-  return { ...w, items, updatedAt: now }
+  return { ...w, items, updatedAt: Math.max(now, w.updatedAt + 1) }
 }
 
 function mapItem(w: Workout, exerciseId: string, change: (i: WorkoutItem) => WorkoutItem, now: number): Workout {

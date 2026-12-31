@@ -4,6 +4,7 @@ import { EASE, cancel, play } from '../app/animate'
 import { shortDayName } from '../calendar/monthMath'
 import { plateLookup } from '../storage/plates'
 import { repository } from '../storage/repository'
+import { stamp } from '../storage/stamp'
 import type { Exercise, Workout } from '../storage/types'
 import { holdToDrag } from './drag'
 import { addExercise, deleteSet, editSet, logSet, moveExercise, pruneEmpty, removeExercise, restoreItem, restoreSet } from './edits'
@@ -114,7 +115,9 @@ export function WorkoutScreen({ data, open, instant, onBack, backLabel = 'Back t
   }, [undo])
 
   /** Shows a change at once and starts writing it in the same tap. */
-  const commit = (next: Workout, changed: readonly string[]) => {
+  const commit = (edit: Workout, changed: readonly string[]) => {
+    // On the app's clock: later than every change received, even if this phone's clock is behind.
+    const next = { ...edit, updatedAt: stamp(edit.updatedAt) }
     cur.current = next
     setW(next)
     saved.current = true
@@ -125,19 +128,23 @@ export function WorkoutScreen({ data, open, instant, onBack, backLabel = 'Back t
   }
 
   // Leaving: exercises with no sets are not kept, and an empty workout is not kept at all.
+  // The tidy-up counts from the last edit, not from now, so it never beats a later change
+  // made on another phone. Then whatever arrived from online while this was open is applied.
   useEffect(() => {
     if (open) return
     if (root.current) cancel(root.current)
-    if (!saved.current) return
-    const was = cur.current
-    const kept = pruneEmpty(was)
-    if (kept.items.length === 0) void repo.removeWorkout(date)
-    else if (kept !== was) {
-      const plateNow = repo.getDays().days[date]?.gym ?? data.plateId
-      void repo.saveWorkout(kept, plateNow, was.items.filter((i) => !i.sets.length).map((i) => i.exerciseId))
+    if (saved.current) {
+      const was = cur.current
+      const kept = pruneEmpty(was)
+      if (kept.items.length === 0) void repo.removeWorkout(date, was.updatedAt)
+      else if (kept !== was) {
+        const plateNow = repo.getDays().days[date]?.gym ?? data.plateId
+        void repo.saveWorkout(kept, plateNow, was.items.filter((i) => !i.sets.length).map((i) => i.exerciseId))
+      }
+      cur.current = kept
+      forget()
     }
-    cur.current = kept
-    forget()
+    repo.releaseHeld(date).catch((err) => console.warn('Rok: could not apply what arrived for this workout', err))
   }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const showUndo = (text: string, run: () => void) => setUndo({ text, run })

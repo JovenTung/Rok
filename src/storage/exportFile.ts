@@ -17,7 +17,9 @@ export interface BackupParts {
 
 export const backupName = (today: DateKey) => `rok-backup-${today}.json`
 
-export function backupText(days: DayStore, parts: BackupParts, now: number): string {
+export function backupText(store: DayStore, parts: BackupParts, now: number): string {
+  // Online backup notes belong to this phone, not to the file.
+  const { sync: _, ...days } = store
   return JSON.stringify({ app: 'rok', backup: BACKUP_VERSION, exportedAt: now, days, ...parts })
 }
 

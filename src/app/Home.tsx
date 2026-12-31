@@ -15,6 +15,8 @@ import { launch, type Rect } from '../tray/flight'
 import { LogTray, trayHeading } from '../tray/LogTray'
 import { hintSeen, markHintSeen, thisDevice, wantsInstallHint } from './install'
 import { InstallHint } from './InstallHint'
+import { useLazySheet } from './Sheet'
+import { clearSignIn, signInAsked } from './signIn'
 import { canGoNext, goMonth, rollToday, type Nav } from './nav'
 import { useProgress } from './useProgress'
 import { useScreens } from './useScreens'
@@ -39,10 +41,17 @@ export function Home() {
   // First open with nothing logged: choose a split. Shown only if that was true at start.
   const [askedSplit] = useState(() => !store.settings.splitChosen && Object.keys(store.days).length === 0)
   const choosing = askedSplit && !store.settings.splitChosen
+  // "I already use Rok" (the chooser, or the front page): the Backup sheet, over the chooser.
+  const signIn = useLazySheet(() => import('../profile/BackupSheet').then((m) => m.TopBackupSheet))
+  useEffect(() => {
+    if (!signInAsked()) return
+    clearSignIn()
+    void signIn.show()
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const [editing, setEditing] = useState(false)
   // On an iPhone not yet installed: the install hint, once, after the split chooser.
   const [hinting, setHinting] = useState(() => wantsInstallHint(thisDevice(), hintSeen()))
-  const hint = hinting && !choosing
+  const hint = hinting && !choosing && !signIn.open
   const endHint = () => {
     markHintSeen()
     flushSync(() => setHinting(false))
@@ -138,7 +147,7 @@ export function Home() {
 
   return (
     <>
-    <div className="home" inert={editing || choosing || hint || ask !== null || away} data-away={away}>
+    <div className="home" inert={editing || choosing || hint || ask !== null || away || signIn.open} data-away={away}>
       <MonthHeader view={view} canNext={canGoNext(nav)} onPrev={() => go(-1)} onNext={() => go(1)}
         onProfile={() => {
           opener.current = '.profile-btn'
@@ -217,12 +226,15 @@ export function Home() {
     {askedSplit && (
       <SplitChooser
         open={choosing}
+        covered={signIn.open}
         onOwn={() => {
           repo.markSplitChosen()
           setEditing(true)
         }}
+        onSignIn={() => void signIn.show()}
       />
     )}
+    {signIn.node}
     </>
   )
 }

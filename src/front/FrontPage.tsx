@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent as TapEvent, type ReactNode } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import { isIOS, markHintSeen, thisDevice } from '../app/install'
+import { askSignIn } from '../app/signIn'
 import { applyTheme, watchSystemTheme } from '../app/theme'
 import { Barbell } from '../barbell/Barbell'
 import { countsLine } from '../calendar/counts'
@@ -8,6 +9,7 @@ import { DayCell } from '../calendar/DayCell'
 import { WEEKDAYS } from '../calendar/monthMath'
 import { STORE_KEY } from '../storage/days'
 import { repository, SETS_KEY } from '../storage/repository'
+import { canSync } from '../sync/status'
 import { launch } from '../tray/flight'
 import { JugLarge } from '../tray/Jug'
 import { TrayPlate } from '../tray/Plate'
@@ -122,7 +124,8 @@ export function FrontPage({ welcome, children }: { welcome: boolean; children: R
     }
     if (stage === 'leaving') {
       // Into the chooser itself, as a sheet takes focus, so a second Enter can't choose a split.
-      document.querySelector<HTMLElement>('.chooser[data-open="true"]')?.focus({ preventScroll: true })
+      // After "I already use Rok", the Backup sheet takes it as it opens.
+      if (!document.querySelector('.sheet[data-open="true"]')) document.querySelector<HTMLElement>('.chooser[data-open="true"]')?.focus({ preventScroll: true })
       const done = setTimeout(() => setStage('gone'), 700)
       return () => clearTimeout(done)
     }
@@ -243,12 +246,35 @@ export function FrontPage({ welcome, children }: { welcome: boolean; children: R
       Use it in this browser
     </button>
   )
+  // Signing in happens in the app, over the split chooser: this page slides away first.
+  const signIn = canSync && (
+    <button
+      type="button"
+      className="press front-link front-sign-in"
+      data-focus="sign-in"
+      onClick={(e) => {
+        if (stage === 'front') askSignIn()
+        leave(e)
+      }}
+    >
+      I already use Rok
+    </button>
+  )
   const actions = (
     <div className="front-actions">
       <button ref={goRef} type="button" className="press front-go" data-focus="go" onClick={go}>
         {LABEL[main]}
       </button>
-      {wide ? here || <p className="front-note">It’s made for your phone, so open this page there if you can.</p> : (here || mayOffer) && <div className="front-links">{here}</div>}
+      {wide ? (
+        here || <p className="front-note">It’s made for your phone, so open this page there if you can.</p>
+      ) : (
+        (here || mayOffer || signIn) && (
+          <div className="front-links">
+            {here}
+            {signIn}
+          </div>
+        )
+      )}
     </div>
   )
 
@@ -256,6 +282,7 @@ export function FrontPage({ welcome, children }: { welcome: boolean; children: R
     <main className="front-page" data-layout="computer" inert={steps}>
       <header className="front-head">
         <p className="front-logo">Rok</p>
+        {signIn}
       </header>
       <div className="front-left">
         {intro}
